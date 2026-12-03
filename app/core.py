@@ -1,0 +1,141 @@
+"""Logique métier sans dépendance web : lecture du CV, mots-clés, score, prompt."""
+import io
+import re
+import unicodedata
+from collections import Counter
+
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+
+
+def extract_cv_text(filename: str, data: bytes) -> str:
+    name = filename.lower()
+    if name.endswith(".pdf"):
+        from pypdf import PdfReader
+        return "\n".join(page.extract_text() or "" for page in PdfReader(io.BytesIO(data)).pages).strip()
+    if name.endswith(".docx"):
+        from docx import Document
+        from docx.oxml.ns import qn
+        # Tous les paragraphes, y compris dans les tableaux et zones de texte (CV en colonnes).
+        body = Document(io.BytesIO(data)).element.body
+        lines = ["".join(t.text or "" for t in p.iter(qn("w:t"))) for p in body.iter(qn("w:p"))]
+        # shortcut: une zone de texte existe en double (version de secours) ; on ne retire que les doublons consécutifs.
+        return "\n".join(l for i, l in enumerate(lines) if i == 0 or l != lines[i - 1]).strip()
+    if name.endswith((".txt", ".md")):
+        return data.decode("utf-8", errors="replace").strip()
+    raise ValueError("Format non supporté : utilise un PDF, un .docx ou un .txt.")
+
+
+def normalize(text: str) -> str:
+    """Minuscules, sans accents : « Gestion de Projet » == « gestion de projet »."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
+
+
+def parse_keywords(raw: str) -> list[str]:
+    """Liste saisie à la main, séparée par virgules, points-virgules ou retours à la ligne."""
+    seen, result = set(), []
+    for kw in re.split(r"[,;\n]", raw):
+        kw = " ".join(kw.split())
+        if kw and normalize(kw) not in seen:
+            seen.add(normalize(kw))
+            result.append(kw)
+    return result
+
+
+_STOPWORDS = set(normalize("""
+a afin ai au aux avec avez avons ce ces cette chez dans de des du elle en et etc etre eux il ils
+je la le les leur leurs lui ma mais me mes mon ne nos notre nous on ou par pas pour qu que qui sa
+se ses son sur ta te tes ton tu un une vos votre vous y plus tres tout tous toute toutes sein
+ainsi aussi bien comme dont faire fait si sont sera seront avoir peut doit afin entre lors
+poste profil mission missions entreprise equipe equipes recherchons rejoindre candidat candidate
+experience experiences ans annee annees h/f f/h cdi cdd type niveau minimum idealement
+""").split())
+
+
+def extract_keywords_fallback(description: str, limit: int = 15) -> list[str]:
+    # shortcut: simple fréquence de mots/bigrammes, bruitée ; remplacer par une extraction IA quand la clé API arrivera.
+    words = re.findall(r"[a-z0-9+#.\-]{2,}", normalize(description))
+    words = [w.strip(".-") for w in words]
+    counts = Counter(w for w in words if w and w not in _STOPWORDS and not w.isdigit())
+    for a, b in zip(words, words[1:]):
+        if a not in _STOPWORDS and b not in _STOPWORDS and a and b:
+            counts[f"{a} {b}"] += 2  # un bigramme répété est plus parlant qu'un mot seul
+    return [kw for kw, n in counts.most_common(limit) if n >= 2]
+
+
+def keyword_in(keyword: str, text_norm: str) -> bool:
+    parts = [re.escape(p) for p in normalize(keyword).split()]
+    # « C » ne doit pas matcher « C++ » ni « C# »
+    return re.search(r"(?<![\w+#])" + r"\s+".join(parts) + r"(?![\w+#])", text_norm) is not None
+
+
+def score(keywords: list[str], text: str) -> tuple[int, list[str], list[str]]:
+    """Retourne (pourcentage, trouvés, manquants)."""
+    if not keywords:
+        return 0, [], []
+    text_norm = normalize(text)
+    found = [k for k in keywords if keyword_in(k, text_norm)]
+    missing = [k for k in keywords if k not in found]
+    return round(100 * len(found) / len(keywords)), found, missing
+
+
+NOTES_MARKER = "=== MOTS-CLÉS NON INTÉGRÉS ==="
+
+
+def build_prompt(offer: dict, cv_text: str, keywords: list[str], missing: list[str]) -> str:
+    """Point d'entrée unique de la réécriture : l'appel API Claude remplacera le copier-coller ici."""
+    lines = [
+        "Tu es un expert en recrutement et en systèmes de suivi des candidatures (ATS).",
+        "Ta mission : réécrire le CV ci-dessous pour qu'il passe les filtres ATS de l'offre d'emploi, "
+        "en restant strictement fidèle au parcours réel du candidat.",
+        "",
+        "RÈGLES ABSOLUES",
+        "1. N'invente RIEN : aucune compétence, expérience, diplôme, certification, chiffre ou date "
+        "qui ne figure pas dans le CV d'origine.",
+        "2. Conserve TOUTES les expériences professionnelles, dans l'ordre chronologique inverse. "
+        "Elles restent la partie la plus importante du CV.",
+        "3. Reformule avec le vocabulaire exact de l'offre quand le CV décrit déjà la même chose "
+        "avec d'autres mots (ex. « suivi de chantier » → « pilotage de projet » si c'est bien le cas).",
+        "4. Intègre un mot-clé manquant uniquement si l'expérience réelle le justifie. Sinon, laisse-le de côté.",
+        "5. Écris en français.",
+        "",
+        "FORMAT COMPATIBLE ATS",
+        "- Texte brut uniquement : pas de tableau, pas de colonnes, pas d'emoji, pas de markdown (#, **).",
+        "- Titres de sections standards : « Profil », « Expérience professionnelle », « Formation », "
+        "« Compétences », « Langues », « Centres d'intérêt » (seulement ceux qui s'appliquent).",
+        "- Pour chaque expérience : intitulé du poste, entreprise, lieu, dates (MM/AAAA – MM/AAAA), "
+        "puis des puces « - » commençant par un verbe d'action.",
+        "- Un court « Profil » de 2-3 lignes en tête, orienté vers le poste visé.",
+        "- Reprends tels quels l'intitulé du poste et les compétences clés de l'offre quand c'est honnête.",
+        "",
+        "FORMAT DE TA RÉPONSE",
+        "Réponds uniquement avec le CV réécrit, sans introduction ni commentaire. "
+        f"Ensuite, sur une ligne seule, écris exactement : {NOTES_MARKER}",
+        "puis liste les mots-clés de l'offre que tu n'as pas pu intégrer honnêtement, "
+        "avec une demi-ligne d'explication pour chacun.",
+        "",
+        "=== OFFRE D'EMPLOI ===",
+        f"Entreprise : {offer.get('company') or 'non précisée'}",
+        f"Poste : {offer.get('title') or 'non précisé'}",
+    ]
+    if offer.get("link"):
+        lines.append(f"Lien : {offer['link']}")
+    lines += ["Description :", offer.get("description") or "(non fournie)", ""]
+    if keywords:
+        lines.append("Mots-clés importants de l'offre : " + ", ".join(keywords))
+    if missing:
+        lines.append("Mots-clés absents du CV actuel (à intégrer seulement si c'est justifié) : " + ", ".join(missing))
+    lines += ["", "=== CV D'ORIGINE ===", cv_text]
+    return "\n".join(lines)
+
+
+def parse_ai_response(text: str) -> tuple[str, str]:
+    """Sépare le CV réécrit des notes de l'IA. Tolère l'absence du marqueur et les blocs ``` autour."""
+    text = re.sub(r"^\s*```[a-z]*\s*\n|\n\s*```\s*$", "", text.strip())
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        # Les IA décorent souvent le marqueur (**…**, ## …, « : ») : on compare la ligne nettoyée.
+        bare = re.sub(r"[*#=:_\s-]+", " ", normalize(line)).strip()
+        if re.fullmatch(r"mots? ?cles? non integr\w*", bare):
+            return "\n".join(lines[:i]).strip(), "\n".join(lines[i + 1:]).strip()
+    return text, ""

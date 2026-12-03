@@ -1,0 +1,66 @@
+"""SQLite : utilisateurs (mot de passe haché) et historique des analyses."""
+import hashlib
+import hmac
+import os
+import secrets
+import sqlite3
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY,
+    name TEXT UNIQUE NOT NULL,
+    salt BLOB NOT NULL,
+    password_hash BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS analyses (
+    id INTEGER PRIMARY KEY,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    company TEXT NOT NULL DEFAULT '',
+    title TEXT NOT NULL DEFAULT '',
+    description TEXT NOT NULL DEFAULT '',
+    keywords TEXT NOT NULL DEFAULT '',
+    link TEXT NOT NULL DEFAULT '',
+    cv_text TEXT NOT NULL DEFAULT '',
+    rewritten_cv TEXT NOT NULL DEFAULT '',
+    ai_notes TEXT NOT NULL DEFAULT ''
+);
+"""
+
+
+def connect() -> sqlite3.Connection:
+    path = Path(os.environ.get("DATABASE_PATH", "data/app.db"))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, check_same_thread=False)  # une connexion par requête, jamais partagée
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.executescript(SCHEMA)
+    return conn
+
+
+def _hash(password: str, salt: bytes) -> bytes:
+    return hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1)
+
+
+def add_user(conn, name: str) -> str:
+    password, salt = secrets.token_urlsafe(12), secrets.token_bytes(16)
+    with conn:
+        conn.execute("INSERT INTO users (name, salt, password_hash) VALUES (?, ?, ?)",
+                     (name, salt, _hash(password, salt)))
+    return password
+
+
+def reset_password(conn, name: str) -> str | None:
+    password, salt = secrets.token_urlsafe(12), secrets.token_bytes(16)
+    with conn:
+        updated = conn.execute("UPDATE users SET salt = ?, password_hash = ? WHERE name = ?",
+                               (salt, _hash(password, salt), name)).rowcount
+    return password if updated else None
+
+
+def check_login(conn, name: str, password: str) -> int | None:
+    row = conn.execute("SELECT id, salt, password_hash FROM users WHERE name = ?", (name,)).fetchone()
+    if row and hmac.compare_digest(_hash(password, row["salt"]), row["password_hash"]):
+        return row["id"]
+    return None

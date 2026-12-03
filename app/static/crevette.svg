@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 68" role="img" aria-label="Crevette">
+<style>
+  g { stroke: #c8432a; }
+  circle { fill: #c8432a; }
+  @media (prefers-color-scheme: dark) { g { stroke: #ff9a82; } circle { fill: #ff9a82; } }
+</style>
+<g fill="none" stroke-width="3.6" stroke-linecap="butt" stroke-linejoin="round">
+  <!-- antennes, puis le dos d'un seul trait -->
+  <path d="M8 5 V13 Q8 19 14 19 H34 C48 19 57 29 57 40 C57 50 51 57 42 59"/>
+  <path d="M15 8 V13 Q15 19 21 19"/>
+  <!-- avant de la tête puis ventre -->
+  <path d="M21 19 C21 28 27 33 35 34 C43 35 48 40 48 47 C48 53 45 57 42 59"/>
+  <!-- carapace et anneaux -->
+  <path d="M33 34 C37 28 41 24 46.5 21.5"/>
+  <path d="M46 39 C50 37 53 36 56.5 36"/>
+  <path d="M48 47.5 C51 47 53 47 56 48"/>
+  <!-- queue en éventail -->
+  <path d="M42 59 C37 54 32 52 26 52 C26 56 28 58.5 32 60 C28 61.5 26 63.5 26 66.5 C32 66.5 38 63.5 42 59 Z"/>
+</g>
+<circle cx="28" cy="26" r="2.6"/>
+</svg>

@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}{{ a.title or "Analyse" }} · CV ATS{% endblock %}
+{% macro tags(found, missing) %}
+<ul class="tags">
+  {% for k in found %}<li class="found">✓ {{ k }}</li>{% endfor %}
+  {% for k in missing %}<li class="missing">✗ {{ k }}</li>{% endfor %}
+</ul>
+{% endmacro %}
+{% block content %}
+<p><a href="/">← Retour</a></p>
+<h1>{{ a.title or "Poste sans titre" }}{% if a.company %} — {{ a.company }}{% endif %}</h1>
+{% if a.link.startswith(("http://", "https://")) %}<p><a href="{{ a.link }}" rel="noopener noreferrer" target="_blank">Voir l'annonce</a></p>{% endif %}
+
+<section>
+  <h2>1. Score de ton CV actuel</h2>
+  {% if keywords %}
+  <p class="score">{{ before[0] }} %</p>
+  <p>{{ before[1]|length }} mot(s)-clé(s) sur {{ keywords|length }} présents dans ton CV.</p>
+  {% if auto_keywords %}<p class="hint">Mots-clés devinés automatiquement depuis la description : renseigne-les toi-même
+    dans une nouvelle analyse pour un score plus fiable.</p>{% endif %}
+  {{ tags(before[1], before[2]) }}
+  {% else %}
+  <p class="hint">Aucun mot-clé détecté : le score n'est pas calculable. Ajoute des mots-clés dans une nouvelle analyse.</p>
+  {% endif %}
+  <details{% if not a.rewritten_cv %} open{% endif %}>
+    <summary>Vérifier ou corriger le texte extrait de ton CV</summary>
+    <form method="post" action="/analyses/{{ a.id }}/cv">
+      <label for="cv_text">Texte du CV <span class="hint">(la lecture des PDF est parfois imparfaite)</span></label>
+      <textarea class="tall" id="cv_text" name="cv_text">{{ a.cv_text }}</textarea>
+      <button type="submit">Enregistrer et recalculer</button>
+    </form>
+  </details>
+</section>
+
+<section>
+  <h2>2. Copie ce prompt dans ton IA</h2>
+  <p>Colle-le dans Claude, ChatGPT ou Le Chat, puis copie toute la réponse.</p>
+  <label for="prompt" class="hint">Prompt</label>
+  <textarea class="tall" id="prompt" readonly>{{ prompt }}</textarea>
+  <button type="button" data-copy="prompt">Copier le prompt</button>
+</section>
+
+<section>
+  <h2>3. Colle la réponse de l'IA</h2>
+  <form method="post" action="/analyses/{{ a.id }}/result">
+    <label for="ai_response" class="hint">Réponse complète</label>
+    <textarea class="tall" id="ai_response" name="ai_response" required></textarea>
+    <button type="submit">Calculer le nouveau score</button>
+  </form>
+</section>
+
+{% if after %}
+<section id="resultat">
+  <h2>4. Ton CV réécrit</h2>
+  <p class="score">{{ before[0] }} % → {{ after[0] }} %</p>
+  {{ tags(after[1], after[2]) }}
+  {% if not a.ai_notes %}
+  <p class="error" role="status">Je n'ai pas trouvé la section « mots-clés non intégrés » dans la réponse.
+    Si l'IA y a ajouté des commentaires, ils sont comptés dans le score : retire-les et recolle la réponse.</p>
+  {% endif %}
+  <p class="hint">Relis tout : vérifie qu'aucune information n'a été inventée avant d'envoyer ta candidature.</p>
+  <label for="rewritten" class="hint">CV réécrit</label>
+  <textarea class="tall" id="rewritten" readonly>{{ a.rewritten_cv }}</textarea>
+  <button type="button" data-copy="rewritten">Copier le CV</button>
+  {% if a.ai_notes %}
+  <h3>Mots-clés que l'IA n'a pas pu intégrer honnêtement</h3>
+  <pre style="white-space: pre-wrap">{{ a.ai_notes }}</pre>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
