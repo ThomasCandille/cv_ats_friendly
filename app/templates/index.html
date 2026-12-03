@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Nouvelle analyse</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/analyses" enctype="multipart/form-data">
+  <h2>L'offre d'emploi</h2>
+  <div class="row">
+    <div>
+      <label for="company">Entreprise</label>
+      <input type="text" id="company" name="company" value="{{ form.company or '' }}">
+    </div>
+    <div>
+      <label for="title">Intitulé du poste</label>
+      <input type="text" id="title" name="title" value="{{ form.title or '' }}">
+    </div>
+  </div>
+  <label for="description">Description complète de l'offre</label>
+  <textarea id="description" name="description">{{ form.description or '' }}</textarea>
+  <label for="keywords">Mots-clés de l'offre <span class="hint">— fortement conseillé. Séparés par des virgules :
+    compétences, outils, diplômes, intitulés repris tels quels dans l'annonce. Sans eux, l'app les devine (moins fiable).</span></label>
+  <textarea id="keywords" name="keywords" style="min-height:4rem">{{ form.keywords or '' }}</textarea>
+  <label for="link">Lien de l'annonce <span class="hint">(facultatif)</span></label>
+  <input type="url" id="link" name="link" value="{{ form.link or '' }}">
+
+  <h2>Ton CV</h2>
+  <label for="cv_file">Fichier <span class="hint">PDF, Word (.docx) ou texte (.txt), 5 Mo max</span></label>
+  <input type="file" id="cv_file" name="cv_file" accept=".pdf,.docx,.txt,.md">
+  <label for="cv_text">… ou colle le texte du CV</label>
+  <textarea id="cv_text" name="cv_text">{{ form.cv_text or '' }}</textarea>
+  <button type="submit">Analyser</button>
+</form>
+
+<section>
+  <h2>Historique</h2>
+  {% if history %}
+  <table>
+    <thead><tr><th>Date</th><th>Offre</th><th>État</th><th><span class="hint">Action</span></th></tr></thead>
+    <tbody>
+    {% for h in history %}
+      <tr>
+        <td>{{ h.created_at[:10] }}</td>
+        <td><a href="/analyses/{{ h.id }}">{{ h.title or "Poste sans titre" }}{% if h.company %} — {{ h.company }}{% endif %}</a></td>
+        <td>{{ "CV réécrit" if h.done else "En attente de la réponse IA" }}</td>
+        <td><form class="inline" method="post" action="/analyses/{{ h.id }}/delete"
+                  onsubmit="return confirm('Supprimer cette analyse ?')">
+          <button class="danger" type="submit" aria-label="Supprimer l'analyse du {{ h.created_at[:10] }}">Supprimer</button></form></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <form method="post" action="/analyses/delete-all" onsubmit="return confirm('Supprimer tout ton historique ? C\'est définitif.')">
+    <button class="danger" type="submit">Tout supprimer</button>
+  </form>
+  {% else %}
+  <p class="hint">Aucune analyse pour l'instant.</p>
+  {% endif %}
+</section>
+{% endblock %}

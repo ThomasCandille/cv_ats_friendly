@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Connexion · CV ATS{% endblock %}
+{% block content %}
+<img class="hero" src="/static/crevette.svg" alt="" width="112" height="119">
+<h1>Connexion</h1>
+{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" action="/login">
+  <label for="name">Identifiant</label>
+  <input type="text" id="name" name="name" value="{{ name or '' }}" autocomplete="username" required autofocus>
+  <label for="password">Mot de passe</label>
+  <input type="password" id="password" name="password" autocomplete="current-password" required>
+  <button type="submit">Se connecter</button>
+</form>
+{% endblock %}

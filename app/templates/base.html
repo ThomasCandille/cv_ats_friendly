@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{% block title %}CV ATS{% endblock %}</title>
+<link rel="icon" href="/static/crevette.svg" type="image/svg+xml">
+<style>
+  /* Palette corail : contrastes vérifiés AA (texte blanc sur --accent 4.9:1, --accent sur --bg 4.6:1) */
+  :root { color-scheme: light dark; --bg: #fff7f3; --text: #2b1a16; --accent: #c8432a; --on-accent: #fff;
+          --coral: #ff7f61; --soft: #ffe4da; --muted: #7a5a52; --ok: #15803d; --ko: #b91c1c; --border: #f1c5b8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1f1513; --text: #f7e9e4; --accent: #ff9a82; --on-accent: #1f1513;
+            --soft: #3a2420; --muted: #c9a79e; --ok: #4ade80; --ko: #f87171; --border: #5b3a33; }
+  }
+  * { box-sizing: border-box; }
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 0 auto; padding: 1rem; background: var(--bg); color: var(--text); }
+  a { color: var(--accent); }
+  h1, h2 { color: var(--accent); }
+  header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px dashed var(--coral); margin-bottom: 1.5rem; padding-bottom: .5rem; }
+  header a { display: flex; align-items: center; gap: .6rem; text-decoration: none; color: inherit; font-weight: 800; font-size: 1.3rem; }
+  header img { width: 2.75rem; height: auto; }
+  .hero { display: block; width: 7rem; margin: 1rem auto; }
+  input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+  section { background: var(--soft); border-radius: 1rem; padding: .25rem 1.25rem 1.25rem; }
+  label { display: block; font-weight: 600; margin-top: 1rem; }
+  .hint { font-weight: 400; color: var(--muted); font-size: .9rem; }
+  input[type=text], input[type=url], input[type=password], textarea { width: 100%; padding: .5rem; font: inherit; border: 1px solid var(--border); border-radius: .5rem; background: var(--bg); color: var(--text); }
+  textarea { min-height: 8rem; font-family: ui-monospace, monospace; font-size: .9rem; }
+  textarea.tall { min-height: 22rem; }
+  button { font: inherit; font-weight: 600; padding: .5rem 1.1rem; border-radius: 2rem; border: 2px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; margin-top: .75rem; }
+  button.secondary { background: transparent; color: var(--accent); }
+  button.danger { background: transparent; color: var(--ko); border-color: var(--ko); }
+  .error { color: var(--ko); border: 1px solid var(--ko); padding: .5rem 1rem; border-radius: .375rem; }
+  .score { font-size: 2rem; font-weight: 700; }
+  .tags { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; list-style: none; }
+  .tags li { padding: .1rem .6rem; border-radius: 1rem; border: 1px solid; font-size: .9rem; }
+  .found { color: var(--ok); } .missing { color: var(--ko); }
+  section { margin: 1.5rem 0; }
+  table { width: 100%; border-collapse: collapse; } td, th { text-align: left; padding: .4rem; border-bottom: 1px solid var(--border); }
+  form.inline { display: inline; }
+  .row { display: flex; gap: 1rem; } .row > * { flex: 1; }
+  @media (max-width: 40rem) { .row { flex-direction: column; gap: 0; } }
+</style>
+</head>
+<body>
+<header>
+  <a href="/"><img src="/static/crevette.svg" alt="" width="48" height="51">CV ATS</a>
+  {% if request.session.get("user_id") %}
+  <form class="inline" method="post" action="/logout">
+    <span class="hint">{{ request.session.get("name") }}</span>
+    <button class="secondary" type="submit">Se déconnecter</button>
+  </form>
+  {% endif %}
+</header>
+<main>{% block content %}{% endblock %}</main>
+<script>
+  // Boutons « Copier » : data-copy="id-du-textarea"
+  document.addEventListener("click", async (e) => {
+    const id = e.target.dataset && e.target.dataset.copy;
+    if (!id) return;
+    await navigator.clipboard.writeText(document.getElementById(id).value);
+    const label = e.target.textContent;
+    e.target.textContent = "Copié ✓";
+    setTimeout(() => (e.target.textContent = label), 2000);
+  });
+</script>
+</body>
+</html>
