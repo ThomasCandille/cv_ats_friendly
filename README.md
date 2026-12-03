@@ -25,6 +25,8 @@ SECRET_KEY=dev HTTPS_ONLY=0 .venv/bin/python manage.py add-user moi
 SECRET_KEY=dev HTTPS_ONLY=0 .venv/bin/uvicorn app.main:app --reload
 ```
 
+Sur GitHub, la CI (`.github/workflows/ci.yml`) lance automatiquement les tests et vérifie que l'image Docker démarre, à chaque pull request et à chaque fusion dans `main`. Ne fusionne une pull request que si ses vérifications sont vertes.
+
 ## Déploiement sur Coolify
 
 1. Nouvelle ressource → depuis ce dépôt Git → build pack **Dockerfile**, port **8000**.
