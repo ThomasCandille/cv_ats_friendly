@@ -21,6 +21,9 @@
   <textarea id="keywords" name="keywords" style="min-height:4rem">{{ form.keywords or '' }}</textarea>
   <label for="link">Lien de l'annonce <span class="hint">(facultatif)</span></label>
   <input type="url" id="link" name="link" value="{{ form.link or '' }}">
+  <label for="why_company">Pourquoi cette entreprise ? <span class="hint">(facultatif) — ce qui t'attire chez eux,
+    en quelques mots : c'est ce qui rend une lettre vraiment personnelle</span></label>
+  <textarea id="why_company" name="why_company" style="min-height:4rem">{{ form.why_company or '' }}</textarea>
 
   <h2>Ton CV</h2>
   <label for="cv_file">Fichier <span class="hint">PDF, Word (.docx) ou texte (.txt), 5 Mo max</span></label>

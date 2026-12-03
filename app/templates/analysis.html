@@ -89,6 +89,7 @@
 
 <section id="lettre">
   <h2>5. Lettre de motivation</h2>
+  {% if not has_profile %}<p class="hint">💡 Remplis <a href="/profil">ton profil</a> pour que la lettre te ressemble davantage.</p>{% endif %}
   <p class="hint">Basée sur {{ "ton CV réécrit" if a.rewritten_cv else "ton CV d'origine (réécris-le d'abord pour une lettre plus ciblée)" }}.</p>
   {{ generate_button("lettre", "Rédiger la lettre avec Claude") }}
   <label for="letter_prompt" class="hint">Prompt pour la lettre</label>

@@ -104,15 +104,30 @@ def index(request: Request, user_id: int = Depends(current_user), conn=Depends(g
     return templates.TemplateResponse(request, "index.html", {"history": load_history(conn, user_id), "form": {}})
 
 
+@app.get("/profil")
+def profile_page(request: Request, saved: bool = False, user_id: int = Depends(current_user), conn=Depends(get_conn)):
+    return templates.TemplateResponse(request, "profile.html", {
+        "profile": db.get_profile(conn, user_id), "saved": saved, "max_chars": db.PROFILE_MAX_CHARS})
+
+
+@app.post("/profil")
+def save_profile(motivations: str = Form(""), strengths: str = Form(""), tone: str = Form(""), sample: str = Form(""),
+                 avoid: str = Form(""), user_id: int = Depends(current_user), conn=Depends(get_conn)):
+    db.save_profile(conn, user_id, dict(motivations=motivations, strengths=strengths, tone=tone, sample=sample,
+                                        avoid=avoid))
+    return redirect("/profil?saved=1")
+
+
 @app.post("/analyses")
 async def create_analysis(
     request: Request,
     company: str = Form(""), title: str = Form(""), description: str = Form(""),
-    keywords: str = Form(""), link: str = Form(""), cv_text: str = Form(""),
+    keywords: str = Form(""), link: str = Form(""), cv_text: str = Form(""), why_company: str = Form(""),
     cv_file: UploadFile | None = File(None),
     user_id: int = Depends(current_user), conn=Depends(get_conn),
 ):
-    form = dict(company=company, title=title, description=description, keywords=keywords, link=link, cv_text=cv_text)
+    form = dict(company=company, title=title, description=description, keywords=keywords, link=link, cv_text=cv_text,
+                why_company=why_company)
     error = None
     if cv_file and cv_file.filename:
         data = await cv_file.read(core.MAX_UPLOAD_BYTES + 1)
@@ -135,38 +150,39 @@ async def create_analysis(
                                           status_code=400)
     with conn:
         cur = conn.execute(
-            "INSERT INTO analyses (user_id, company, title, description, keywords, link, cv_text) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO analyses (user_id, company, title, description, keywords, link, cv_text, why_company) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (user_id, company.strip(), title.strip(), description.strip(), keywords.strip(), link.strip(),
-             cv_text.strip()))
+             cv_text.strip(), why_company.strip()))
     return redirect(f"/analyses/{cur.lastrowid}")
 
 
-def prompts(a) -> tuple[list[str], bool, str, str]:
+def prompts(a, profile: dict) -> tuple[list[str], bool, str, str]:
     """Mots-clés retenus, s'ils ont été devinés, prompt CV et prompt lettre : une seule source pour l'affichage et l'API."""
     keywords = core.parse_keywords(a["keywords"])
     auto_keywords = not keywords
     if auto_keywords:
         keywords = core.extract_keywords_fallback(a["description"])
     missing = core.score(keywords, a["cv_text"])[2]
-    cv_prompt = core.build_prompt(dict(a), a["cv_text"], keywords, missing)
-    letter_prompt = core.build_letter_prompt(dict(a), a["rewritten_cv"] or a["cv_text"])
+    cv_prompt = core.build_prompt(dict(a), a["cv_text"], keywords, missing, profile)
+    letter_prompt = core.build_letter_prompt(dict(a), a["rewritten_cv"] or a["cv_text"], profile)
     return keywords, auto_keywords, cv_prompt, letter_prompt
 
 
-def render_analysis(request: Request, a, error: str | None = None, status_code: int = 200):
-    keywords, auto_keywords, cv_prompt, letter_prompt = prompts(a)
+def render_analysis(request: Request, a, profile: dict, error: str | None = None, status_code: int = 200):
+    keywords, auto_keywords, cv_prompt, letter_prompt = prompts(a, profile)
     return templates.TemplateResponse(request, "analysis.html", {
         "a": a, "keywords": keywords, "auto_keywords": auto_keywords,
         "before": core.score(keywords, a["cv_text"]),
         "after": core.score(keywords, a["rewritten_cv"]) if a["rewritten_cv"] else None,
         "prompt": cv_prompt, "letter_prompt": letter_prompt, "ai_enabled": ai.enabled(), "error": error,
+        "has_profile": any(profile.values()),
     }, status_code=status_code)
 
 
 @app.get("/analyses/{analysis_id}")
 def show_analysis(request: Request, analysis_id: int, user_id: int = Depends(current_user), conn=Depends(get_conn)):
-    return render_analysis(request, get_analysis(conn, analysis_id, user_id))
+    return render_analysis(request, get_analysis(conn, analysis_id, user_id), db.get_profile(conn, user_id))
 
 
 @app.post("/analyses/{analysis_id}/cv")
@@ -214,11 +230,12 @@ def generate(request: Request, analysis_id: int, kind: str, user_id: int = Depen
     a = get_analysis(conn, analysis_id, user_id)
     if kind not in ("cv", "lettre") or not ai.enabled():
         raise HTTPException(status_code=404)
-    _, _, cv_prompt, letter_prompt = prompts(a)
+    profile = db.get_profile(conn, user_id)
+    _, _, cv_prompt, letter_prompt = prompts(a, profile)
     try:
         text = ai.generate(cv_prompt if kind == "cv" else letter_prompt)
     except ai.AIError as e:
-        return render_analysis(request, a, error=str(e), status_code=502)
+        return render_analysis(request, a, profile, error=str(e), status_code=502)
     if kind == "cv":
         save_cv_result(conn, analysis_id, user_id, text)
         return redirect(f"/analyses/{analysis_id}#resultat")

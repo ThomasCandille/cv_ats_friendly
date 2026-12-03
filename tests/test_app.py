@@ -191,7 +191,7 @@ def test_v1_database_is_migrated(tmp_path, monkeypatch):
     old.close()
     monkeypatch.setenv("DATABASE_PATH", str(path))
     conn = db.connect()
-    assert conn.execute("SELECT title, cover_letter FROM analyses").fetchone()[:] == ("ancien", "")
+    assert conn.execute("SELECT title, cover_letter, why_company FROM analyses").fetchone()[:] == ("ancien", "", "")
 
 
 def test_backup_copies_and_prunes(users):
@@ -265,3 +265,37 @@ def test_claude_api_generation(users, monkeypatch):
     monkeypatch.setattr(ai, "generate", fail)
     r = alice.post(url + "/generate/lettre")
     assert r.status_code == 502 and "Clé API Claude invalide" in r.text
+
+
+# --- Profil personnel ----------------------------------------------------------
+
+def test_profile_is_saved_isolated_and_injected_in_prompts(users):
+    alice = login("alice", users["alice"])
+    assert "Mon profil" in alice.get("/profil").text
+    alice.post("/profil", data={"motivations": "J'adore transmettre", "sample": "Bonjour à tous !",
+                                "avoid": "dynamique et rigoureux", "tone": "x" * 6000})
+    page = alice.get("/profil?saved=1").text
+    assert "J&#39;adore transmettre" in page and "Profil enregistré" in page
+    conn = db.connect()
+    alice_id = conn.execute("SELECT id FROM users WHERE name = 'alice'").fetchone()[0]
+    assert len(db.get_profile(conn, alice_id)["tone"]) == db.PROFILE_MAX_CHARS
+
+    url = make_analysis(alice, why_company="J'utilise votre appli tous les jours")
+    page = alice.get(url).text
+    cv_prompt, letter_prompt = page.split('id="prompt"')[1], page.split('id="letter_prompt"')[1].split("</textarea>")[0]
+    assert "PROFIL PERSONNEL" in cv_prompt and "PAS une source de faits" in cv_prompt
+    assert "J&#39;utilise votre appli tous les jours" in letter_prompt and "J&#39;adore transmettre" in letter_prompt
+    assert "Remplis" not in page  # l'invitation à remplir le profil disparaît
+
+    bob = login("bob", users["bob"])
+    assert bob.get("/profil").text.count("J&#39;adore transmettre") == 0
+    bob_url = make_analysis(bob)
+    assert "PROFIL PERSONNEL" not in bob.get(bob_url).text and "Remplis" in bob.get(bob_url).text
+
+    with conn:
+        conn.execute("DELETE FROM users WHERE id = ?", (alice_id,))
+    assert conn.execute("SELECT count(*) FROM profiles").fetchone()[0] == 0  # supprimé avec l'accès
+
+
+def test_empty_profile_adds_nothing():
+    assert core.build_prompt({}, "CV", [], [], {"motivations": "  ", "tone": ""}) == core.build_prompt({}, "CV", [], [])

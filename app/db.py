@@ -27,7 +27,17 @@ CREATE TABLE IF NOT EXISTS analyses (
     rewritten_cv TEXT NOT NULL DEFAULT '',
     ai_notes TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS profiles (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    motivations TEXT NOT NULL DEFAULT '',
+    strengths TEXT NOT NULL DEFAULT '',
+    tone TEXT NOT NULL DEFAULT '',
+    sample TEXT NOT NULL DEFAULT '',
+    avoid TEXT NOT NULL DEFAULT ''
+);
 """
+PROFILE_FIELDS = ("motivations", "strengths", "tone", "sample", "avoid")
+PROFILE_MAX_CHARS = 5000
 
 
 def connect() -> sqlite3.Connection:
@@ -39,10 +49,23 @@ def connect() -> sqlite3.Connection:
     conn.executescript(SCHEMA)
     # Migration douce : ajoute les colonnes apparues après la V1 sur une base existante.
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(analyses)")}
-    if "cover_letter" not in columns:
-        with conn:
-            conn.execute("ALTER TABLE analyses ADD COLUMN cover_letter TEXT NOT NULL DEFAULT ''")
+    for column in ("cover_letter", "why_company"):
+        if column not in columns:
+            with conn:
+                conn.execute(f"ALTER TABLE analyses ADD COLUMN {column} TEXT NOT NULL DEFAULT ''")
     return conn
+
+
+def get_profile(conn, user_id: int) -> dict:
+    row = conn.execute("SELECT * FROM profiles WHERE user_id = ?", (user_id,)).fetchone()
+    return {f: (row[f] if row else "") for f in PROFILE_FIELDS}
+
+
+def save_profile(conn, user_id: int, values: dict) -> None:
+    clean = [values.get(f, "").strip()[:PROFILE_MAX_CHARS] for f in PROFILE_FIELDS]
+    with conn:
+        conn.execute(f"INSERT OR REPLACE INTO profiles (user_id, {', '.join(PROFILE_FIELDS)}) VALUES (?, ?, ?, ?, ?, ?)",
+                     (user_id, *clean))
 
 
 def database_path() -> Path:

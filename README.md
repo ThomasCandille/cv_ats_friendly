@@ -11,7 +11,8 @@ Petite plateforme privée pour adapter un CV à une offre d'emploi afin de passe
 5. La personne recolle la réponse : l'app affiche le score avant → après, le CV réécrit et les mots-clés que l'IA n'a pas pu intégrer honnêtement.
 6. Le CV réécrit se télécharge en **Word (.docx)** ou en **PDF**, sur une seule colonne et sans tableau, pour rester lisible par les ATS.
 7. Un second prompt rédige une **lettre de motivation** à partir du CV, avec les mêmes règles : rien d'inventé. Elle se télécharge aussi en .docx ou en PDF.
-8. L'historique (offre, CV d'origine, CV réécrit, lettre) est visible par cette personne seulement et peut être supprimé entrée par entrée ou en totalité.
+8. La page **Mon profil** garde, pour chaque personne, ses motivations, ses points forts dits avec ses mots, son ton, un exemple de texte qu'elle a écrit et ce qu'elle veut éviter. Tout cela est ajouté aux prompts pour que le CV et la lettre lui ressemblent. Le profil change le ton, jamais les faits : les expériences viennent toujours uniquement du CV. Un champ « Pourquoi cette entreprise ? » par offre personnalise l'accroche de la lettre.
+9. L'historique (offre, CV d'origine, CV réécrit, lettre) est visible par cette personne seulement et peut être supprimé entrée par entrée ou en totalité.
 
 Par défaut, aucune IA n'est appelée côté serveur, donc il n'y a aucun coût. Avec une clé API Claude (voir plus bas), des boutons « avec Claude » font la même chose automatiquement. Le copier-coller reste disponible.
 
