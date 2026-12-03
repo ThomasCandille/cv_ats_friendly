@@ -159,3 +159,109 @@ def test_removed_user_is_logged_out_and_reset_password(users):
     conn.close()
     r = alice.post("/analyses", data={"keywords": "x", "cv_text": "y"}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/login"
+
+
+# --- V2 : sécurité, sauvegarde, lettre, export, API ---------------------------
+
+def make_analysis(client, **extra):
+    data = {"title": "Data analyst", "company": "Éco & Cie", "keywords": "Python, SQL", "cv_text": "Analyste Python"}
+    r = client.post("/analyses", data={**data, **extra}, follow_redirects=False)
+    return r.headers["location"]
+
+
+def test_reset_password_logs_out_open_session(users):
+    alice = login("alice", users["alice"])
+    assert alice.get("/", follow_redirects=False).status_code == 200
+    conn = db.connect()
+    db.reset_password(conn, "alice")
+    conn.close()
+    r = alice.get("/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/login"
+
+
+def test_v1_database_is_migrated(tmp_path, monkeypatch):
+    import sqlite3
+    path = tmp_path / "v1.db"
+    old = sqlite3.connect(path)
+    old.executescript(db.SCHEMA)  # SCHEMA est resté celui de la V1 : cover_letter n'arrive que par migration
+    old.execute("INSERT INTO users (name, salt, password_hash) VALUES ('v1', x'00', x'00')")
+    old.execute("INSERT INTO analyses (user_id, title) VALUES (1, 'ancien')")
+    old.commit()
+    assert "cover_letter" not in {r[1] for r in old.execute("PRAGMA table_info(analyses)")}
+    old.close()
+    monkeypatch.setenv("DATABASE_PATH", str(path))
+    conn = db.connect()
+    assert conn.execute("SELECT title, cover_letter FROM analyses").fetchone()[:] == ("ancien", "")
+
+
+def test_backup_copies_and_prunes(users):
+    conn = db.connect()
+    paths = [db.backup(conn, keep=2) for _ in range(3)]
+    assert not paths[0].exists() and paths[1].exists() and paths[2].exists()
+    import sqlite3
+    copy = sqlite3.connect(paths[2])
+    assert copy.execute("SELECT count(*) FROM users").fetchone()[0] == 2
+
+
+def test_oversized_body_rejected_before_reading(users):
+    alice = login("alice", users["alice"])
+    big = b"x" * (core.MAX_UPLOAD_BYTES + 2 * 1024 * 1024)
+    r = alice.post("/analyses", data={"keywords": "x"}, files={"cv_file": ("cv.txt", big)})
+    assert r.status_code == 413
+
+
+def test_404_page_is_friendly(users):
+    alice = login("alice", users["alice"])
+    r = alice.get("/analyses/9999")
+    assert r.status_code == 404 and "Page introuvable" in r.text
+    assert TestClient(app).get("/nimporte-quoi").status_code == 404
+
+
+def test_letter_and_exports(users):
+    alice = login("alice", users["alice"])
+    url = make_analysis(alice)
+    assert alice.get(url + "/export/cv.docx").status_code == 404  # rien à exporter encore
+
+    cv = "PROFIL\nAnalyste de données – 5 ans\n\nCOMPÉTENCES\n- Python\n- SQL"
+    alice.post(url + "/result", data={"ai_response": cv})
+    alice.post(url + "/letter", data={"ai_response": "```\nObjet : candidature\nMadame, Monsieur,\n```"})
+    page = alice.get(url).text
+    assert "Télécharger en Word" in page and "Objet : candidature" in page and "```" not in page
+
+    r = alice.get(url + "/export/cv.docx")
+    assert r.headers["content-disposition"] == 'attachment; filename="cv-data-analyst-eco-cie.docx"'
+    lines = core.extract_cv_text("x.docx", r.content).splitlines()
+    assert "Analyste de données – 5 ans" in lines and "Python" in lines
+
+    r = alice.get(url + "/export/cv.pdf")
+    assert r.headers["content-type"] == "application/pdf"
+    assert "Analyste de données – 5 ans" in core.extract_cv_text("x.pdf", r.content)
+    assert "Madame, Monsieur," in core.extract_cv_text("x.pdf", alice.get(url + "/export/lettre.pdf").content)
+    assert alice.get(url + "/export/cv.exe").status_code == 404
+
+    bob = login("bob", users["bob"])
+    assert bob.get(url + "/export/cv.pdf").status_code == 404
+    assert bob.post(url + "/letter", data={"ai_response": "x"}).status_code == 404
+
+
+def test_claude_api_generation(users, monkeypatch):
+    from app import ai
+    alice = login("alice", users["alice"])
+    url = make_analysis(alice)
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    assert "avec Claude" not in alice.get(url).text
+    assert alice.post(url + "/generate/cv").status_code == 404
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
+    prompts = []
+    monkeypatch.setattr(ai, "generate", lambda p: prompts.append(p) or "PROFIL\nPython SQL\n=== MOTS-CLÉS NON INTÉGRÉS ===\nrien")
+    assert "Réécrire automatiquement avec Claude" in alice.get(url).text
+    alice.post(url + "/generate/cv")
+    assert "N'invente RIEN" in prompts[0]
+    assert "50 % → 100 %" in alice.get(url).text
+
+    def fail(_):
+        raise ai.AIError("Clé API Claude invalide")
+    monkeypatch.setattr(ai, "generate", fail)
+    r = alice.post(url + "/generate/lettre")
+    assert r.status_code == 502 and "Clé API Claude invalide" in r.text

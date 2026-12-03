@@ -40,7 +40,7 @@
       <tr>
         <td>{{ h.created_at[:10] }}</td>
         <td><a href="/analyses/{{ h.id }}">{{ h.title or "Poste sans titre" }}{% if h.company %} — {{ h.company }}{% endif %}</a></td>
-        <td>{{ "CV réécrit" if h.done else "En attente de la réponse IA" }}</td>
+        <td>{{ "CV réécrit" if h.done else "En attente de la réponse IA" }}{% if h.has_letter %} · lettre{% endif %}</td>
         <td><form class="inline" method="post" action="/analyses/{{ h.id }}/delete"
                   onsubmit="return confirm('Supprimer cette analyse ?')">
           <button class="danger" type="submit" aria-label="Supprimer l'analyse du {{ h.created_at[:10] }}">Supprimer</button></form></td>
