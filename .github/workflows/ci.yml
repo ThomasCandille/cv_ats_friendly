@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"  # même version que l'image Docker
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      # Police de l'export PDF, et LibreOffice pour fabriquer le PDF du test d'envoi
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-dejavu-core libreoffice-writer
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -v -rs
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire l'image
+        run: docker build -t cv-ats .
+      - name: Démarrer l'image et vérifier qu'elle répond
+        run: |
+          docker run -d --name app -e SECRET_KEY=ci -e HTTPS_ONLY=0 -p 8000:8000 cv-ats
+          for i in $(seq 20); do curl -fs -o /dev/null localhost:8000/login && break; sleep 1; done
+          curl -fs -o /dev/null localhost:8000/login
+          docker exec app python manage.py add-user ci > /dev/null
+          docker exec app python manage.py backup
+      - if: failure()
+        run: docker logs app
