@@ -1,5 +1,6 @@
 import io
 import os
+import shutil
 
 import pytest
 
@@ -8,7 +9,7 @@ os.environ["HTTPS_ONLY"] = "0"
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import core, db  # noqa: E402
+from app import core, db, export  # noqa: E402
 from app.main import app  # noqa: E402
 
 
@@ -137,7 +138,9 @@ def test_pdf_upload(users, tmp_path):
     import subprocess
     if not shutil.which("soffice"):
         pytest.skip("LibreOffice absent : impossible de fabriquer un PDF de test")
-    (tmp_path / "cv.txt").write_text("Analyste de données\nRequêtes SQL et Python", encoding="utf-8")
+    # Plus de MIN_PDF_TEXT_CHARS caractères : un vrai PDF texte, qui ne doit pas déclencher l'OCR automatique.
+    (tmp_path / "cv.txt").write_text("Analyste de données chez Acme depuis 2021\nRequêtes SQL et Python au quotidien\n"
+                                     "Création de tableaux de bord pour la direction", encoding="utf-8")
     subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", str(tmp_path), str(tmp_path / "cv.txt")],
                    check=True, capture_output=True, timeout=120)
     pdf = (tmp_path / "cv.pdf").read_bytes()
@@ -276,3 +279,62 @@ def test_profile_is_saved_isolated_and_injected_in_prompts(users):
 
 def test_empty_profile_adds_nothing():
     assert core.build_prompt({}, "CV", [], [], {"motivations": "  ", "tone": ""}) == core.build_prompt({}, "CV", [], [])
+
+
+
+# --- Lecture OCR des CV scannés ---------------------------------------------------
+
+def image_only_pdf() -> bytes:
+    """PDF sans couche texte : une image de texte, comme un CV scanné."""
+    from PIL import Image, ImageDraw, ImageFont
+    image = Image.new("RGB", (1700, 900), "white")
+    draw = ImageDraw.Draw(image)
+    font = ImageFont.truetype(str(export.FONT_DIR / "DejaVuSans.ttf"), 64)
+    for i, line in enumerate(["Analyste de donnees", "Python et SQL au quotidien", "Tableaux de bord"]):
+        draw.text((80, 120 + i * 200), line, fill="black", font=font)
+    buf = io.BytesIO()
+    image.save(buf, "PDF", resolution=150)
+    return buf.getvalue()
+
+
+needs_tesseract = pytest.mark.skipif(not shutil.which("tesseract"), reason="Tesseract absent")
+
+
+@needs_tesseract
+def test_ocr_reads_image_only_pdf():
+    pdf = image_only_pdf()
+    assert core.extract_cv_text("cv.pdf", pdf) == ""  # le fichier de test n'a bien aucun texte
+    text = core.normalize(core.ocr_pdf(pdf))
+    assert "python" in text and "sql" in text and "analyste" in text
+
+
+@needs_tesseract
+def test_scanned_pdf_falls_back_to_ocr_automatically(users):
+    alice = login("alice", users["alice"])
+    r = alice.post("/analyses", data={"keywords": "Python, SQL, Excel"}, files={"cv_file": ("cv.pdf", image_only_pdf())},
+                   follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].endswith("?ocr=1")
+    page = alice.get(r.headers["location"]).text
+    assert "67 %" in page and "reconnaissance automatique" in page
+
+
+def test_ocr_button_requires_a_pdf(users):
+    alice = login("alice", users["alice"])
+    r = alice.post("/analyses", data={"keywords": "x", "cv_text": "mon CV", "ocr": "1"})
+    assert r.status_code == 400 and "ne fonctionne que sur un fichier PDF" in r.text
+
+
+def test_ocr_missing_shows_french_error(users, monkeypatch):
+    import pytesseract
+
+    def missing(*args, **kwargs):
+        raise pytesseract.TesseractNotFoundError()
+    monkeypatch.setattr(pytesseract, "image_to_string", missing)
+    alice = login("alice", users["alice"])
+    r = alice.post("/analyses", data={"keywords": "x", "ocr": "1"}, files={"cv_file": ("cv.pdf", image_only_pdf())})
+    assert r.status_code == 400 and "pas installée sur ce serveur" in r.text
+
+
+def test_extract_prompt_is_offered(users):
+    page = login("alice", users["alice"]).get("/").text
+    assert "Recopie intégralement son texte" in page and "Analyser avec lecture OCR" in page

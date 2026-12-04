@@ -1,7 +1,7 @@
 FROM python:3.12-slim
 WORKDIR /app
-# Police avec accents et symboles pour l'export PDF
-RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+# Police pour l'export PDF, Tesseract (+ français) pour la lecture OCR des CV scannés
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core tesseract-ocr tesseract-ocr-fra && rm -rf /var/lib/apt/lists/*
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app

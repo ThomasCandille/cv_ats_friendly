@@ -5,6 +5,7 @@ from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, Upload
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import core, db, export
@@ -101,7 +102,8 @@ def load_history(conn, user_id: int):
 
 @app.get("/")
 def index(request: Request, user_id: int = Depends(current_user), conn=Depends(get_conn)):
-    return templates.TemplateResponse(request, "index.html", {"history": load_history(conn, user_id), "form": {}})
+    return templates.TemplateResponse(request, "index.html", {"history": load_history(conn, user_id), "form": {},
+                                                              "extract_prompt": core.EXTRACT_PROMPT})
 
 
 @app.get("/profil")
@@ -123,13 +125,17 @@ async def create_analysis(
     request: Request,
     company: str = Form(""), title: str = Form(""), description: str = Form(""),
     keywords: str = Form(""), link: str = Form(""), cv_text: str = Form(""), why_company: str = Form(""),
-    cv_file: UploadFile | None = File(None),
+    cv_file: UploadFile | None = File(None), ocr: bool = Form(False),
     user_id: int = Depends(current_user), conn=Depends(get_conn),
 ):
     form = dict(company=company, title=title, description=description, keywords=keywords, link=link, cv_text=cv_text,
                 why_company=why_company)
     error = None
-    if cv_file and cv_file.filename:
+    used_ocr = False
+    is_pdf = bool(cv_file and cv_file.filename and cv_file.filename.lower().endswith(".pdf"))
+    if ocr and not is_pdf:
+        error = "La lecture OCR ne fonctionne que sur un fichier PDF."
+    elif cv_file and cv_file.filename:
         data = await cv_file.read(core.MAX_UPLOAD_BYTES + 1)
         if len(data) > core.MAX_UPLOAD_BYTES:
             error = "Fichier trop lourd (5 Mo maximum)."
@@ -140,13 +146,24 @@ async def create_analysis(
                 error = str(e)
             except Exception:
                 error = "Impossible de lire ce fichier. Essaie de coller le texte du CV à la place."
+            # OCR à la demande, ou automatiquement quand le PDF ne contient presque pas de texte (scan, image).
+            if not error and is_pdf and (ocr or len(cv_text.strip()) < core.MIN_PDF_TEXT_CHARS):
+                try:
+                    cv_text = await run_in_threadpool(core.ocr_pdf, data)  # plusieurs secondes : hors de la boucle
+                    used_ocr = True
+                except core.OCRError as e:
+                    error = str(e)
+                if not error and not cv_text.strip():
+                    error = ("Aucun texte trouvé dans ce PDF, même avec la lecture OCR. Utilise le prompt "
+                             "« Récupérer le texte avec ton IA » sous le champ du fichier.")
     if not error and not cv_text.strip():
-        error = "Ajoute ton CV : un fichier ou le texte collé. (Un PDF scanné en image ne contient pas de texte.)"
+        error = "Ajoute ton CV : un fichier ou le texte collé."
     if not error and not description.strip() and not keywords.strip():
         error = "Renseigne au moins la description de l'offre ou ses mots-clés."
     if error:
         return templates.TemplateResponse(request, "index.html", {"error": error, "form": form,
-                                                                  "history": load_history(conn, user_id)},
+                                                                  "history": load_history(conn, user_id),
+                                                                  "extract_prompt": core.EXTRACT_PROMPT},
                                           status_code=400)
     with conn:
         cur = conn.execute(
@@ -154,7 +171,7 @@ async def create_analysis(
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (user_id, company.strip(), title.strip(), description.strip(), keywords.strip(), link.strip(),
              cv_text.strip(), why_company.strip()))
-    return redirect(f"/analyses/{cur.lastrowid}")
+    return redirect(f"/analyses/{cur.lastrowid}" + ("?ocr=1" if used_ocr else ""))
 
 
 def prompts(a, profile: dict) -> tuple[list[str], bool, str, str]:
@@ -169,20 +186,21 @@ def prompts(a, profile: dict) -> tuple[list[str], bool, str, str]:
     return keywords, auto_keywords, cv_prompt, letter_prompt
 
 
-def render_analysis(request: Request, a, profile: dict):
+def render_analysis(request: Request, a, profile: dict, read_by_ocr: bool = False):
     keywords, auto_keywords, cv_prompt, letter_prompt = prompts(a, profile)
     return templates.TemplateResponse(request, "analysis.html", {
         "a": a, "keywords": keywords, "auto_keywords": auto_keywords,
         "before": core.score(keywords, a["cv_text"]),
         "after": core.score(keywords, a["rewritten_cv"]) if a["rewritten_cv"] else None,
         "prompt": cv_prompt, "letter_prompt": letter_prompt,
-        "has_profile": any(profile.values()),
+        "has_profile": any(profile.values()), "read_by_ocr": read_by_ocr,
     })
 
 
 @app.get("/analyses/{analysis_id}")
-def show_analysis(request: Request, analysis_id: int, user_id: int = Depends(current_user), conn=Depends(get_conn)):
-    return render_analysis(request, get_analysis(conn, analysis_id, user_id), db.get_profile(conn, user_id))
+def show_analysis(request: Request, analysis_id: int, ocr: bool = False, user_id: int = Depends(current_user),
+                  conn=Depends(get_conn)):
+    return render_analysis(request, get_analysis(conn, analysis_id, user_id), db.get_profile(conn, user_id), ocr)
 
 
 @app.post("/analyses/{analysis_id}/cv")
