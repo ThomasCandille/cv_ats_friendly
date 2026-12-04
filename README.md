@@ -2,16 +2,19 @@
 
 Petite plateforme privée pour adapter un CV à une offre d'emploi afin de passer les filtres ATS, **sans rien inventer**.
 
-## Fonctionnement (V1)
+## Fonctionnement
 
 1. La personne se connecte avec l'identifiant et le mot de passe qu'on lui a donnés.
 2. Elle remplit l'offre (entreprise, poste, description, mots-clés, lien) et ajoute son CV (PDF, .docx, .txt ou texte collé).
 3. L'app calcule un **score** : la part des mots-clés de l'offre présents dans le CV (sans tenir compte des accents ni des majuscules). Sans mots-clés saisis, elle les devine dans la description, ce qui est moins fiable.
 4. Elle génère un **prompt** à coller dans sa propre IA (Claude, ChatGPT, Le Chat…). Le prompt interdit d'inventer et impose de garder toutes les expériences ainsi qu'un format texte compatible ATS.
 5. La personne recolle la réponse : l'app affiche le score avant → après, le CV réécrit et les mots-clés que l'IA n'a pas pu intégrer honnêtement.
-6. L'historique (offre, CV d'origine, CV réécrit) est visible par cette personne seulement et peut être supprimé entrée par entrée ou en totalité.
+6. Le CV réécrit se télécharge en **Word (.docx)** ou en **PDF**, sur une seule colonne et sans tableau, pour rester lisible par les ATS.
+7. Un second prompt rédige une **lettre de motivation** à partir du CV, avec les mêmes règles : rien d'inventé. Elle se télécharge aussi en .docx ou en PDF.
+8. La page **Mon profil** garde, pour chaque personne, ses motivations, ses points forts dits avec ses mots, son ton, un exemple de texte qu'elle a écrit et ce qu'elle veut éviter. Tout cela est ajouté aux prompts pour que le CV et la lettre lui ressemblent. Le profil change le ton, jamais les faits : les expériences viennent toujours uniquement du CV. Un champ « Pourquoi cette entreprise ? » par offre personnalise l'accroche de la lettre.
+9. L'historique (offre, CV d'origine, CV réécrit, lettre) est visible par cette personne seulement et peut être supprimé entrée par entrée ou en totalité.
 
-Aucun appel à une IA côté serveur, donc aucun coût. L'appel à l'API Claude remplacera plus tard le copier-coller, au niveau de `core.build_prompt`.
+Aucune IA n'est appelée côté serveur, donc il n'y a aucun coût.
 
 ## Développement
 
@@ -33,6 +36,15 @@ Sur GitHub, la CI (`.github/workflows/ci.yml`) lance automatiquement les tests e
 3. **Stockage persistant** : ajouter un *Volume* (pas un dossier de l'hôte) monté sur `/data`. Sinon, les comptes et l'historique sont perdus à chaque déploiement. Un dossier de l'hôte appartient à root, et l'app, qui tourne sans privilèges, ne pourrait pas y écrire.
 4. Domaine avec HTTPS (Let's Encrypt via Coolify).
 
+## Sauvegardes
+
+`python manage.py backup` copie la base dans `/data/backups/`, sans interrompre l'app, et garde les 7 dernières copies.
+
+1. Dans Coolify → ressource → **Scheduled Tasks**, ajouter une tâche : commande `python manage.py backup`, fréquence `0 3 * * *` (tous les jours à 3 h).
+2. Ces copies sont sur le même disque que la base : elles protègent d'une erreur ou d'une corruption, pas d'une panne du serveur. Pour cela, récupère de temps en temps un fichier de `/data/backups/` sur une autre machine (par exemple avec `docker cp` puis `scp`).
+
+Pour restaurer : arrêter l'app, remplacer `/data/app.db` par la copie choisie, redémarrer.
+
 ## Gérer les accès
 
 Dans le terminal du conteneur (Coolify → ressource → Terminal) :
@@ -42,8 +54,11 @@ python manage.py add-user lea       # affiche le mot de passe une seule fois
 python manage.py list-users
 python manage.py reset-password lea # nouveau mot de passe, historique conservé
 python manage.py remove-user lea    # supprime l'accès et tout son historique
+python manage.py backup             # sauvegarde manuelle
 ```
+
+Supprimer un accès ou réinitialiser un mot de passe déconnecte immédiatement les sessions ouvertes de la personne.
 
 ## Données
 
-Une seule base SQLite (`/data/app.db`) : identifiants avec mots de passe hachés (scrypt) et historique des analyses. Rien d'autre n'est collecté.
+Une seule base SQLite (`/data/app.db`) : identifiants avec mots de passe hachés (scrypt) et historique des analyses. Rien d'autre n'est collecté. Les colonnes ajoutées depuis la V1 sont créées automatiquement au démarrage, sans perte de données.

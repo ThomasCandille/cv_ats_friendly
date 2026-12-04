@@ -31,6 +31,12 @@
   textarea.tall { min-height: 22rem; }
   button { font: inherit; font-weight: 600; padding: .5rem 1.1rem; border-radius: 2rem; border: 2px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; margin-top: .75rem; }
   button.secondary { background: transparent; color: var(--accent); }
+  a.button { display: inline-block; font-weight: 600; padding: .5rem 1.1rem; border-radius: 2rem; border: 2px solid var(--accent);
+             background: var(--accent); color: var(--on-accent); text-decoration: none; margin: .75rem .5rem 0 0; }
+  a.button.secondary { background: transparent; color: var(--accent); }
+  button:disabled { opacity: .6; cursor: wait; }
+  header a.nav { display: inline; font-size: 1rem; font-weight: 600; color: var(--accent); margin-right: .75rem; }
+  .saved { color: var(--ok); font-weight: 600; }
   button.danger { background: transparent; color: var(--ko); border-color: var(--ko); }
   .error { color: var(--ko); border: 1px solid var(--ko); padding: .5rem 1rem; border-radius: .375rem; }
   .score { font-size: 2rem; font-weight: 700; }
@@ -49,6 +55,7 @@
   <a href="/"><img src="/static/crevette.svg" alt="" width="48" height="51">CV ATS</a>
   {% if request.session.get("user_id") %}
   <form class="inline" method="post" action="/logout">
+    <a class="nav" href="/profil">Mon profil</a>
     <span class="hint">{{ request.session.get("name") }}</span>
     <button class="secondary" type="submit">Se déconnecter</button>
   </form>

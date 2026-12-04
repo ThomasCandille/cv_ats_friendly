@@ -159,3 +159,120 @@ def test_removed_user_is_logged_out_and_reset_password(users):
     conn.close()
     r = alice.post("/analyses", data={"keywords": "x", "cv_text": "y"}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/login"
+
+
+# --- V2 : sécurité, sauvegarde, lettre, export, API ---------------------------
+
+def make_analysis(client, **extra):
+    data = {"title": "Data analyst", "company": "Éco & Cie", "keywords": "Python, SQL", "cv_text": "Analyste Python"}
+    r = client.post("/analyses", data={**data, **extra}, follow_redirects=False)
+    return r.headers["location"]
+
+
+def test_reset_password_logs_out_open_session(users):
+    alice = login("alice", users["alice"])
+    assert alice.get("/", follow_redirects=False).status_code == 200
+    conn = db.connect()
+    db.reset_password(conn, "alice")
+    conn.close()
+    r = alice.get("/", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/login"
+
+
+def test_v1_database_is_migrated(tmp_path, monkeypatch):
+    import sqlite3
+    path = tmp_path / "v1.db"
+    old = sqlite3.connect(path)
+    old.executescript(db.SCHEMA)  # SCHEMA est resté celui de la V1 : cover_letter n'arrive que par migration
+    old.execute("INSERT INTO users (name, salt, password_hash) VALUES ('v1', x'00', x'00')")
+    old.execute("INSERT INTO analyses (user_id, title) VALUES (1, 'ancien')")
+    old.commit()
+    assert "cover_letter" not in {r[1] for r in old.execute("PRAGMA table_info(analyses)")}
+    old.close()
+    monkeypatch.setenv("DATABASE_PATH", str(path))
+    conn = db.connect()
+    assert conn.execute("SELECT title, cover_letter, why_company FROM analyses").fetchone()[:] == ("ancien", "", "")
+
+
+def test_backup_copies_and_prunes(users):
+    conn = db.connect()
+    paths = [db.backup(conn, keep=2) for _ in range(3)]
+    assert not paths[0].exists() and paths[1].exists() and paths[2].exists()
+    import sqlite3
+    copy = sqlite3.connect(paths[2])
+    assert copy.execute("SELECT count(*) FROM users").fetchone()[0] == 2
+
+
+def test_oversized_body_rejected_before_reading(users):
+    alice = login("alice", users["alice"])
+    big = b"x" * (core.MAX_UPLOAD_BYTES + 2 * 1024 * 1024)
+    r = alice.post("/analyses", data={"keywords": "x"}, files={"cv_file": ("cv.txt", big)})
+    assert r.status_code == 413
+
+
+def test_404_page_is_friendly(users):
+    alice = login("alice", users["alice"])
+    r = alice.get("/analyses/9999")
+    assert r.status_code == 404 and "Page introuvable" in r.text
+    assert TestClient(app).get("/nimporte-quoi").status_code == 404
+
+
+def test_letter_and_exports(users):
+    alice = login("alice", users["alice"])
+    url = make_analysis(alice)
+    assert alice.get(url + "/export/cv.docx").status_code == 404  # rien à exporter encore
+
+    cv = "PROFIL\nAnalyste de données – 5 ans\n\nCOMPÉTENCES\n- Python\n- SQL"
+    alice.post(url + "/result", data={"ai_response": cv})
+    alice.post(url + "/letter", data={"ai_response": "```\nObjet : candidature\nMadame, Monsieur,\n```"})
+    page = alice.get(url).text
+    assert "Télécharger en Word" in page and "Objet : candidature" in page and "```" not in page
+
+    r = alice.get(url + "/export/cv.docx")
+    assert r.headers["content-disposition"] == 'attachment; filename="cv-data-analyst-eco-cie.docx"'
+    lines = core.extract_cv_text("x.docx", r.content).splitlines()
+    assert "Analyste de données – 5 ans" in lines and "Python" in lines
+
+    r = alice.get(url + "/export/cv.pdf")
+    assert r.headers["content-type"] == "application/pdf"
+    assert "Analyste de données – 5 ans" in core.extract_cv_text("x.pdf", r.content)
+    assert "Madame, Monsieur," in core.extract_cv_text("x.pdf", alice.get(url + "/export/lettre.pdf").content)
+    assert alice.get(url + "/export/cv.exe").status_code == 404
+
+    bob = login("bob", users["bob"])
+    assert bob.get(url + "/export/cv.pdf").status_code == 404
+    assert bob.post(url + "/letter", data={"ai_response": "x"}).status_code == 404
+
+
+# --- Profil personnel ----------------------------------------------------------
+
+def test_profile_is_saved_isolated_and_injected_in_prompts(users):
+    alice = login("alice", users["alice"])
+    assert "Mon profil" in alice.get("/profil").text
+    alice.post("/profil", data={"motivations": "J'adore transmettre", "sample": "Bonjour à tous !",
+                                "avoid": "dynamique et rigoureux", "tone": "x" * 6000})
+    page = alice.get("/profil?saved=1").text
+    assert "J&#39;adore transmettre" in page and "Profil enregistré" in page
+    conn = db.connect()
+    alice_id = conn.execute("SELECT id FROM users WHERE name = 'alice'").fetchone()[0]
+    assert len(db.get_profile(conn, alice_id)["tone"]) == db.PROFILE_MAX_CHARS
+
+    url = make_analysis(alice, why_company="J'utilise votre appli tous les jours")
+    page = alice.get(url).text
+    cv_prompt, letter_prompt = page.split('id="prompt"')[1], page.split('id="letter_prompt"')[1].split("</textarea>")[0]
+    assert "PROFIL PERSONNEL" in cv_prompt and "PAS une source de faits" in cv_prompt
+    assert "J&#39;utilise votre appli tous les jours" in letter_prompt and "J&#39;adore transmettre" in letter_prompt
+    assert "Remplis" not in page  # l'invitation à remplir le profil disparaît
+
+    bob = login("bob", users["bob"])
+    assert bob.get("/profil").text.count("J&#39;adore transmettre") == 0
+    bob_url = make_analysis(bob)
+    assert "PROFIL PERSONNEL" not in bob.get(bob_url).text and "Remplis" in bob.get(bob_url).text
+
+    with conn:
+        conn.execute("DELETE FROM users WHERE id = ?", (alice_id,))
+    assert conn.execute("SELECT count(*) FROM profiles").fetchone()[0] == 0  # supprimé avec l'accès
+
+
+def test_empty_profile_adds_nothing():
+    assert core.build_prompt({}, "CV", [], [], {"motivations": "  ", "tone": ""}) == core.build_prompt({}, "CV", [], [])

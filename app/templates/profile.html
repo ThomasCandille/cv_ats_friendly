@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Mon profil · CV ATS{% endblock %}
+{% macro field(name, label, hint, tall=False) %}
+<label for="{{ name }}">{{ label }} <span class="hint">— {{ hint }}</span></label>
+<textarea id="{{ name }}" name="{{ name }}" maxlength="{{ max_chars }}"{% if tall %} class="tall"{% endif %}>{{ profile[name] }}</textarea>
+{% endmacro %}
+{% block content %}
+<p><a href="/">← Retour</a></p>
+<h1>Mon profil</h1>
+{% if saved %}<p role="status" class="saved">Profil enregistré ✓</p>{% endif %}
+<p>Ce que tu écris ici est ajouté à tous tes prompts, pour que ton CV et tes lettres te ressemblent.
+  Tout est facultatif : remplis seulement ce qui te parle.</p>
+<p class="hint">Le profil change le <strong>ton</strong> et les <strong>motivations</strong>, jamais les faits.
+  Tes expériences et compétences viennent toujours uniquement de ton CV.</p>
+
+<form method="post" action="/profil">
+  {{ field("motivations", "Ce qui me motive", "le poste que je recherche, ce que j'aime faire, mes valeurs, l'équipe idéale") }}
+  {{ field("strengths", "Mes points forts, avec mes mots", "ex. « je suis celle qui débloque les situations », « j'aime expliquer »") }}
+  {{ field("tone", "Mon ton et mes expressions", "sobre, chaleureux, dynamique… les expressions que j'aime, les mots que je ne dirais jamais") }}
+  {{ field("sample", "Un texte que j'ai écrit", "une ancienne lettre, un mail, un post LinkedIn : le meilleur moyen de garder ta façon d'écrire", tall=True) }}
+  {{ field("avoid", "À éviter", "clichés (« dynamique et rigoureux »), sujets que je ne veux pas aborder") }}
+  <button type="submit">Enregistrer mon profil</button>
+</form>
+{% endblock %}

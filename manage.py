@@ -4,6 +4,7 @@
     python manage.py reset-password lea  # nouveau mot de passe, l'historique est conservé
     python manage.py remove-user lea   # supprime l'accès ET tout l'historique de la personne
     python manage.py list-users
+    python manage.py backup            # copie de la base dans backups/ (garde les 7 dernières)
 """
 import sqlite3
 import sys
@@ -30,6 +31,8 @@ def main(args: list[str]) -> None:
             with conn:
                 deleted = conn.execute("DELETE FROM users WHERE name = ?", (name,)).rowcount
             print("Supprimé." if deleted else f"Aucun utilisateur « {name} ».")
+        case ["backup"]:
+            print(f"Sauvegarde créée : {db.backup(conn)}")
         case ["list-users"]:
             for row in conn.execute("SELECT name, (SELECT count(*) FROM analyses WHERE user_id = users.id) AS n "
                                     "FROM users ORDER BY name"):

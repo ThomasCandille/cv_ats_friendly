@@ -6,6 +6,12 @@
   {% for k in missing %}<li class="missing">✗ {{ k }}</li>{% endfor %}
 </ul>
 {% endmacro %}
+{% macro downloads(kind) %}
+<p class="downloads">
+  <a class="button" href="/analyses/{{ a.id }}/export/{{ kind }}.docx">Télécharger en Word (.docx)</a>
+  <a class="button secondary" href="/analyses/{{ a.id }}/export/{{ kind }}.pdf">Télécharger en PDF</a>
+</p>
+{% endmacro %}
 {% block content %}
 <p><a href="/">← Retour</a></p>
 <h1>{{ a.title or "Poste sans titre" }}{% if a.company %} — {{ a.company }}{% endif %}</h1>
@@ -33,8 +39,8 @@
 </section>
 
 <section>
-  <h2>2. Copie ce prompt dans ton IA</h2>
-  <p>Colle-le dans Claude, ChatGPT ou Le Chat, puis copie toute la réponse.</p>
+  <h2>2. Réécrire le CV</h2>
+  <p>Colle ce prompt dans Claude, ChatGPT ou Le Chat, puis copie toute la réponse.</p>
   <label for="prompt" class="hint">Prompt</label>
   <textarea class="tall" id="prompt" readonly>{{ prompt }}</textarea>
   <button type="button" data-copy="prompt">Copier le prompt</button>
@@ -62,10 +68,33 @@
   <label for="rewritten" class="hint">CV réécrit</label>
   <textarea class="tall" id="rewritten" readonly>{{ a.rewritten_cv }}</textarea>
   <button type="button" data-copy="rewritten">Copier le CV</button>
+  {{ downloads("cv") }}
   {% if a.ai_notes %}
   <h3>Mots-clés que l'IA n'a pas pu intégrer honnêtement</h3>
   <pre style="white-space: pre-wrap">{{ a.ai_notes }}</pre>
   {% endif %}
 </section>
 {% endif %}
+
+<section id="lettre">
+  <h2>5. Lettre de motivation</h2>
+  {% if not has_profile %}<p class="hint">💡 Remplis <a href="/profil">ton profil</a> pour que la lettre te ressemble davantage.</p>{% endif %}
+  <p class="hint">Basée sur {{ "ton CV réécrit" if a.rewritten_cv else "ton CV d'origine (réécris-le d'abord pour une lettre plus ciblée)" }}.</p>
+  <label for="letter_prompt" class="hint">Prompt pour la lettre</label>
+  <textarea class="tall" id="letter_prompt" readonly>{{ letter_prompt }}</textarea>
+  <button type="button" data-copy="letter_prompt">Copier le prompt</button>
+  <form method="post" action="/analyses/{{ a.id }}/letter">
+    <label for="letter_response">Colle la lettre rédigée par l'IA</label>
+    <textarea class="tall" id="letter_response" name="ai_response" required></textarea>
+    <button type="submit">Enregistrer la lettre</button>
+  </form>
+  {% if a.cover_letter %}
+  <h3>Ta lettre</h3>
+  <p class="hint">Relis-la et personnalise-la : c'est elle qui fera la différence face au recruteur.</p>
+  <label for="cover_letter" class="hint">Lettre de motivation</label>
+  <textarea class="tall" id="cover_letter" readonly>{{ a.cover_letter }}</textarea>
+  <button type="button" data-copy="cover_letter">Copier la lettre</button>
+  {{ downloads("lettre") }}
+  {% endif %}
+</section>
 {% endblock %}

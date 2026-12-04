@@ -82,8 +82,26 @@ def score(keywords: list[str], text: str) -> tuple[int, list[str], list[str]]:
 NOTES_MARKER = "=== MOTS-CLÉS NON INTÉGRÉS ==="
 
 
-def build_prompt(offer: dict, cv_text: str, keywords: list[str], missing: list[str]) -> str:
-    """Point d'entrée unique de la réécriture : l'appel API Claude remplacera le copier-coller ici."""
+PROFILE_LABELS = {
+    "motivations": "Ce qui me motive, ce que je recherche",
+    "strengths": "Mes points forts, avec mes mots",
+    "tone": "Mon ton, mes expressions",
+    "sample": "Exemple de texte que j'ai écrit (pour le style uniquement)",
+    "avoid": "À éviter",
+}
+
+
+def _profile_lines(profile: dict | None, rule: str) -> list[str]:
+    filled = [(label, profile[key].strip()) for key, label in PROFILE_LABELS.items() if profile and profile.get(key, "").strip()]
+    if not filled:
+        return []
+    lines = ["", "=== PROFIL PERSONNEL (écrit par le candidat) ===", rule]
+    for label, value in filled:
+        lines += [f"{label} :", value]
+    return lines
+
+
+def build_prompt(offer: dict, cv_text: str, keywords: list[str], missing: list[str], profile: dict | None = None) -> str:
     lines = [
         "Tu es un expert en recrutement et en systèmes de suivi des candidatures (ATS).",
         "Ta mission : réécrire le CV ci-dessous pour qu'il passe les filtres ATS de l'offre d'emploi, "
@@ -125,13 +143,61 @@ def build_prompt(offer: dict, cv_text: str, keywords: list[str], missing: list[s
         lines.append("Mots-clés importants de l'offre : " + ", ".join(keywords))
     if missing:
         lines.append("Mots-clés absents du CV actuel (à intégrer seulement si c'est justifié) : " + ", ".join(missing))
+    lines += _profile_lines(profile,
+        "Utilise ce profil UNIQUEMENT pour le ton du « Profil » en tête de CV et le choix des mots. Ce n'est PAS "
+        "une source de faits : n'en tire aucune compétence, expérience ou réalisation. Respecte la rubrique « À éviter ».")
     lines += ["", "=== CV D'ORIGINE ===", cv_text]
+    return "\n".join(lines)
+
+
+def strip_fences(text: str) -> str:
+    return re.sub(r"^\s*```[a-z]*\s*\n|\n\s*```\s*$", "", text.strip()).strip()
+
+
+def build_letter_prompt(offer: dict, cv_text: str, profile: dict | None = None) -> str:
+    lines = [
+        "Tu es un expert en recrutement. Rédige une lettre de motivation en français pour l'offre ci-dessous, "
+        "à partir du CV du candidat.",
+        "",
+        "RÈGLES ABSOLUES",
+        "1. N'invente RIEN : chaque compétence, expérience, réalisation ou chiffre cité doit figurer dans le CV.",
+        "2. Relie concrètement 2 ou 3 expériences réelles du CV aux besoins exprimés dans l'offre.",
+        "3. Reprends le vocabulaire et les mots-clés de l'offre quand c'est honnête.",
+        "4. Ton : celui du profil personnel s'il est fourni, sinon professionnel, direct et chaleureux. "
+        "Jamais de formules creuses ni de flatterie excessive.",
+        "",
+        "FORMAT",
+        "- Texte brut, sans markdown ni crochets à remplir.",
+        "- 250 à 350 mots, une page maximum.",
+        "- Structure : objet (« Objet : candidature au poste de … »), formule d'appel, accroche sur l'entreprise "
+        "et le poste, deux paragraphes sur l'apport du candidat, conclusion avec proposition d'entretien, "
+        "formule de politesse, puis le nom du candidat tel qu'il apparaît dans le CV.",
+        "- N'ajoute ni adresse ni date si elles ne sont pas dans le CV.",
+        "",
+        "Réponds uniquement avec la lettre, sans introduction ni commentaire.",
+        "",
+        "=== OFFRE D'EMPLOI ===",
+        f"Entreprise : {offer.get('company') or 'non précisée'}",
+        f"Poste : {offer.get('title') or 'non précisé'}",
+        "Description :", offer.get("description") or "(non fournie)",
+    ]
+    if offer.get("keywords"):
+        lines.append("Mots-clés : " + offer["keywords"])
+    if offer.get("why_company"):
+        lines += ["Pourquoi le candidat veut rejoindre cette entreprise (écrit par lui, à utiliser dans l'accroche) :",
+                  offer["why_company"]]
+    lines += _profile_lines(profile,
+        "Sers-toi de ce profil pour que la lettre sonne comme le candidat : tu peux citer ses motivations. "
+        "Les compétences et réalisations viennent uniquement du CV. Imite le style de l'exemple de texte "
+        "(longueur des phrases, vocabulaire, niveau de langue) sans en recopier les phrases ni les faits. "
+        "Respecte la rubrique « À éviter ».")
+    lines += ["", "=== CV DU CANDIDAT ===", cv_text]
     return "\n".join(lines)
 
 
 def parse_ai_response(text: str) -> tuple[str, str]:
     """Sépare le CV réécrit des notes de l'IA. Tolère l'absence du marqueur et les blocs ``` autour."""
-    text = re.sub(r"^\s*```[a-z]*\s*\n|\n\s*```\s*$", "", text.strip())
+    text = strip_fences(text)
     lines = text.splitlines()
     for i, line in enumerate(lines):
         # Les IA décorent souvent le marqueur (**…**, ## …, « : ») : on compare la ligne nettoyée.

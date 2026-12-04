@@ -21,6 +21,9 @@
   <textarea id="keywords" name="keywords" style="min-height:4rem">{{ form.keywords or '' }}</textarea>
   <label for="link">Lien de l'annonce <span class="hint">(facultatif)</span></label>
   <input type="url" id="link" name="link" value="{{ form.link or '' }}">
+  <label for="why_company">Pourquoi cette entreprise ? <span class="hint">(facultatif) — ce qui t'attire chez eux,
+    en quelques mots : c'est ce qui rend une lettre vraiment personnelle</span></label>
+  <textarea id="why_company" name="why_company" style="min-height:4rem">{{ form.why_company or '' }}</textarea>
 
   <h2>Ton CV</h2>
   <label for="cv_file">Fichier <span class="hint">PDF, Word (.docx) ou texte (.txt), 5 Mo max</span></label>
@@ -40,7 +43,7 @@
       <tr>
         <td>{{ h.created_at[:10] }}</td>
         <td><a href="/analyses/{{ h.id }}">{{ h.title or "Poste sans titre" }}{% if h.company %} — {{ h.company }}{% endif %}</a></td>
-        <td>{{ "CV réécrit" if h.done else "En attente de la réponse IA" }}</td>
+        <td>{{ "CV réécrit" if h.done else "En attente de la réponse IA" }}{% if h.has_letter %} · lettre{% endif %}</td>
         <td><form class="inline" method="post" action="/analyses/{{ h.id }}/delete"
                   onsubmit="return confirm('Supprimer cette analyse ?')">
           <button class="danger" type="submit" aria-label="Supprimer l'analyse du {{ h.created_at[:10] }}">Supprimer</button></form></td>
