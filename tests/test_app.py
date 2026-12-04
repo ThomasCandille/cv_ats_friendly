@@ -291,12 +291,12 @@ def test_profile_is_saved_isolated_and_injected_in_prompts(users):
     cv_prompt, letter_prompt = page.split('id="prompt"')[1], page.split('id="letter_prompt"')[1].split("</textarea>")[0]
     assert "PROFIL PERSONNEL" in cv_prompt and "PAS une source de faits" in cv_prompt
     assert "J&#39;utilise votre appli tous les jours" in letter_prompt and "J&#39;adore transmettre" in letter_prompt
-    assert "Remplis" not in page  # l'invitation à remplir le profil disparaît
+    assert "💡 Remplis" not in page  # l'invitation à remplir le profil disparaît
 
     bob = login("bob", users["bob"])
     assert bob.get("/profil").text.count("J&#39;adore transmettre") == 0
     bob_url = make_analysis(bob)
-    assert "PROFIL PERSONNEL" not in bob.get(bob_url).text and "Remplis" in bob.get(bob_url).text
+    assert "PROFIL PERSONNEL" not in bob.get(bob_url).text and "💡 Remplis" in bob.get(bob_url).text
 
     with conn:
         conn.execute("DELETE FROM users WHERE id = ?", (alice_id,))
@@ -369,3 +369,12 @@ def test_cv_pdf_keeps_reading_order_and_letter_stays_plain():
     assert "Développeuse web" in core.extract_cv_text("x.docx", export.to_docx(cv))
     letter = core.extract_cv_text("x.pdf", export.to_pdf("Objet : candidature\nMadame,", cv=False))
     assert letter.splitlines() == ["Objet : candidature", "Madame,"]
+
+
+def test_tutorial_opens_on_home_only(users):
+    alice = login("alice", users["alice"])
+    home = alice.get("/").text
+    assert 'id="tutorial"' in home and 'data-auto="1"' in home and "Remplis ton profil" in home
+    profile = alice.get("/profil").text
+    assert 'id="tutorial"' in profile and 'data-auto="1"' not in profile  # le bouton « Guide » reste disponible
+    assert 'id="tutorial"' not in TestClient(app).get("/login").text
