@@ -88,6 +88,16 @@
   td button { margin: 0; }
   .row { display: flex; gap: 1rem; } .row > * { flex: 1; }
   @media (max-width: 40rem) { .row { flex-direction: column; gap: 0; } }
+  /* Tutoriel */
+  dialog.tutorial { width: min(36rem, calc(100% - 2rem)); padding: 1.5rem 1.75rem; border: 0; border-radius: 1.25rem;
+                    background: var(--bg); color: var(--text); outline: 1px solid var(--border); box-shadow: 0 1rem 3rem rgba(0, 0, 0, .35); }
+  dialog.tutorial::backdrop { background: rgba(43, 26, 22, .55); }
+  dialog.tutorial h2 { margin-top: .25rem; }
+  dialog.tutorial li { margin: .45rem 0; }
+  .tutorial-step { margin: 0; font-weight: 600; }
+  .tutorial-nav { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-top: 1.25rem; }
+  .tutorial-nav button { margin: 0 0 0 .5rem; }
+  .tutorial-nav button.ghost { margin-left: 0; }
 </style>
 </head>
 <body>
@@ -98,12 +108,14 @@
   <nav aria-label="Compte">
     <span class="user"><span class="avatar" aria-hidden="true">{{ name[:1]|upper }}</span>
       <span><span class="visually-hidden">Connecté en tant que </span>{{ name }}</span></span>
+    <button type="button" class="ghost" data-open-tutorial>Guide</button>
     <a class="button secondary" href="/profil"{% if request.url.path == "/profil" %} aria-current="page"{% endif %}>Mon profil</a>
     <form class="inline" method="post" action="/logout"><button class="ghost" type="submit">Se déconnecter</button></form>
   </nav>
   {% endif %}
 </header>
 <main>{% block content %}{% endblock %}</main>
+{% if request.session.get("user_id") %}{% include "_tutorial.html" %}{% endif %}
 <script>
   // Boutons « Copier » : data-copy="id-du-textarea"
   document.addEventListener("click", async (e) => {

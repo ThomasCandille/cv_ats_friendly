@@ -1,0 +1,69 @@
+{# Tutoriel en 3 étapes : ouvert automatiquement à la première visite de l'accueil, puis via le bouton « Guide ». #}
+<dialog id="tutorial" class="tutorial" aria-labelledby="tutorial-title"{% if request.url.path == "/" %} data-auto="1"{% endif %}>
+  <p class="tutorial-step hint" aria-live="polite"><span id="tutorial-count">1</span> / 3</p>
+  <div class="slide">
+    <h2 id="tutorial-title">1. Remplis ton profil</h2>
+    <p>Dans <strong>Mon profil</strong>, écris avec tes mots ce qui te motive, tes points forts, ton ton habituel,
+      un court texte que tu as écrit et ce que tu veux éviter.</p>
+    <ul>
+      <li>L'IA s'en sert pour que ton CV et ta lettre <strong>te ressemblent</strong>.</li>
+      <li>Le profil change le ton, <strong>jamais les faits</strong> : tes expériences viennent uniquement de ton CV.</li>
+      <li>Il est enregistré une fois pour toutes et réutilisé à chaque analyse.</li>
+    </ul>
+    <a class="button secondary small" href="/profil">Ouvrir mon profil</a>
+  </div>
+  <div class="slide" hidden>
+    <h2>2. Analyse ton CV face à une offre</h2>
+    <ol>
+      <li>Colle l'offre d'emploi et ses <strong>mots-clés</strong> (compétences, outils, diplômes repris tels quels).</li>
+      <li>Ajoute ton CV : un PDF, un Word ou le texte collé. Pour un scan, un prompt t'aide à récupérer le texte.</li>
+      <li>L'app calcule ton <strong>score</strong> : la part des mots-clés déjà présents dans ton CV.</li>
+      <li>Clique sur <strong>Claude, ChatGPT, Le Chat ou Gemini</strong> : le prompt est copié et l'IA s'ouvre.
+        Colle-le, envoie, puis recopie <strong>toute la réponse</strong> dans l'app.</li>
+    </ol>
+  </div>
+  <div class="slide" hidden>
+    <h2>3. Utilise ton nouveau CV</h2>
+    <ul>
+      <li>Compare le score <strong>avant → après</strong> et regarde les mots-clés que l'IA n'a pas pu intégrer honnêtement.</li>
+      <li><strong>Relis tout</strong> : rien ne doit être inventé avant d'envoyer ta candidature.</li>
+      <li>Télécharge ton CV en <strong>Word ou PDF</strong>, mis en page pour les ATS.</li>
+      <li>Génère ta <strong>lettre de motivation</strong> de la même façon, puis télécharge-la.</li>
+      <li>Tout reste dans ton <strong>historique</strong>, visible par toi seul, et supprimable à tout moment.</li>
+    </ul>
+  </div>
+  <div class="tutorial-nav">
+    <button type="button" class="ghost" data-tuto="close">Passer</button>
+    <span>
+      <button type="button" class="secondary" data-tuto="prev" hidden>Précédent</button>
+      <button type="button" data-tuto="next">Suivant</button>
+    </span>
+  </div>
+</dialog>
+<script>
+  (() => {
+    const dialog = document.getElementById("tutorial");
+    const slides = [...dialog.querySelectorAll(".slide")];
+    const prev = dialog.querySelector("[data-tuto=prev]"), next = dialog.querySelector("[data-tuto=next]");
+    let i = 0;
+    const show = (n) => {
+      i = n;
+      slides.forEach((s, k) => (s.hidden = k !== i));
+      prev.hidden = i === 0;
+      next.textContent = i === slides.length - 1 ? "C'est parti !" : "Suivant";
+      document.getElementById("tutorial-count").textContent = i + 1;
+    };
+    const open = () => { show(0); dialog.showModal(); };
+    prev.onclick = () => show(i - 1);
+    next.onclick = () => (i < slides.length - 1 ? show(i + 1) : dialog.close());
+    dialog.querySelector("[data-tuto=close]").onclick = () => dialog.close();
+    dialog.addEventListener("click", (e) => { if (e.target === dialog) dialog.close(); });  // clic hors de la fenêtre
+    document.querySelectorAll("[data-open-tutorial]").forEach((b) => (b.onclick = open));
+    // Affiché une fois par navigateur, puis seulement via « Guide » (rien n'est stocké sur le serveur).
+    // Marqué vu dès l'ouverture : l'événement « close » n'est pas fiable partout.
+    if (dialog.dataset.auto && !localStorage.getItem("tutorial-seen")) {
+      localStorage.setItem("tutorial-seen", "1");
+      open();
+    }
+  })();
+</script>

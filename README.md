@@ -15,6 +15,8 @@ Petite plateforme privée pour adapter un CV à une offre d'emploi afin de passe
 8. La page **Mon profil** garde, pour chaque personne, ses motivations, ses points forts dits avec ses mots, son ton, un exemple de texte qu'elle a écrit et ce qu'elle veut éviter. Tout cela est ajouté aux prompts pour que le CV et la lettre lui ressemblent. Le profil change le ton, jamais les faits : les expériences viennent toujours uniquement du CV. Un champ « Pourquoi cette entreprise ? » par offre personnalise l'accroche de la lettre.
 9. L'historique (offre, CV d'origine, CV réécrit, lettre) est visible par cette personne seulement et peut être supprimé entrée par entrée ou en totalité.
 
+Un **tutoriel** en trois étapes (profil, analyse, utilisation du CV) s'ouvre à la première visite. Le bouton « Guide » de la barre du haut permet de le revoir.
+
 Aucune IA n'est appelée côté serveur, donc il n'y a aucun coût.
 
 ## Développement
