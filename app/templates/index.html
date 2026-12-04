@@ -4,7 +4,7 @@
 <h1>Nouvelle analyse</h1>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 <form method="post" action="/analyses" enctype="multipart/form-data"
-      onsubmit="setTimeout(() => this.querySelectorAll('button[type=submit]').forEach(b => b.disabled = true));">
+      onsubmit="setTimeout(() => this.querySelector('button[type=submit]').disabled = true);">
   <h2>L'offre d'emploi</h2>
   <div class="row">
     <div>
@@ -42,9 +42,6 @@
   <label for="cv_text">… ou colle le texte du CV</label>
   <textarea id="cv_text" name="cv_text">{{ form.cv_text or '' }}</textarea>
   <button type="submit">Analyser</button>
-  <button type="submit" name="ocr" value="1" class="secondary">Analyser avec lecture OCR</button>
-  <p class="hint">« Lecture OCR » : pour un PDF scanné ou en image, le serveur reconnaît le texte sur l'image
-    (quelques secondes). C'est automatique si le PDF ne contient presque pas de texte.</p>
 </form>
 
 <section>
