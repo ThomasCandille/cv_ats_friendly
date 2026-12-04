@@ -31,8 +31,6 @@
   {% endif %}
   <details{% if not a.rewritten_cv %} open{% endif %}>
     <summary>Vérifier ou corriger le texte extrait de ton CV</summary>
-    {% if read_by_ocr %}<p class="error" role="status">Texte lu par reconnaissance automatique (OCR) : relis-le et
-      corrige les erreurs de lecture avant de continuer.</p>{% endif %}
     <form method="post" action="/analyses/{{ a.id }}/cv">
       <label for="cv_text">Texte du CV <span class="hint">(la lecture des PDF est parfois imparfaite)</span></label>
       <textarea class="tall" id="cv_text" name="cv_text">{{ a.cv_text }}</textarea>
@@ -53,7 +51,8 @@
 <section>
   <h2>3. Colle la réponse de l'IA</h2>
   <form method="post" action="/analyses/{{ a.id }}/result">
-    <label for="ai_response" class="hint">Réponse complète</label>
+    <label for="ai_response" class="hint">Réponse complète. Seules la version texte du CV et la liste des mots-clés
+      non intégrés sont reprises : la version HTML reste dans ta conversation avec l'IA.</label>
     <textarea class="tall" id="ai_response" name="ai_response" required></textarea>
     <button type="submit">Calculer le nouveau score</button>
   </form>

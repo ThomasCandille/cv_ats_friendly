@@ -3,6 +3,7 @@ import io
 import re
 import unicodedata
 from collections import Counter
+from pathlib import Path
 
 MAX_UPLOAD_BYTES = 5 * 1024 * 1024
 
@@ -23,39 +24,6 @@ def extract_cv_text(filename: str, data: bytes) -> str:
     if name.endswith((".txt", ".md")):
         return data.decode("utf-8", errors="replace").strip()
     raise ValueError("Format non supporté : utilise un PDF, un .docx ou un .txt.")
-
-
-MIN_PDF_TEXT_CHARS = 100  # en dessous, le PDF est sans doute une image : on tente l'OCR
-OCR_MAX_PAGES = 3  # shortcut: un CV fait 1 à 2 pages ; au-delà on ignore, pour ménager le processeur
-OCR_MAX_PIXELS = 3500  # plus grand côté de l'image rendue : évite qu'une page géante sature la mémoire
-
-
-class OCRError(Exception):
-    """Message affichable tel quel."""
-
-
-def ocr_pdf(data: bytes) -> str:
-    """Lit un PDF scanné par reconnaissance de texte (Tesseract), sur le serveur : rien ne sort de la machine."""
-    import pypdfium2 as pdfium
-    import pytesseract
-    try:
-        pdf = pdfium.PdfDocument(data)
-    except Exception:
-        raise OCRError("Impossible d'ouvrir ce PDF.")
-    try:
-        pages = []
-        for i in range(min(len(pdf), OCR_MAX_PAGES)):
-            page = pdf[i]
-            scale = min(300 / 72, OCR_MAX_PIXELS / max(page.get_size()))
-            image = page.render(scale=scale).to_pil()
-            pages.append(pytesseract.image_to_string(image, lang="fra+eng", timeout=60))
-        return "\n".join(pages).strip()
-    except pytesseract.TesseractNotFoundError:
-        raise OCRError("La lecture OCR n'est pas installée sur ce serveur. Colle le texte du CV à la place.")
-    except RuntimeError:
-        raise OCRError("La lecture OCR a pris trop de temps. Colle le texte du CV à la place.")
-    finally:
-        pdf.close()
 
 
 EXTRACT_PROMPT = """Voici mon CV en pièce jointe. Recopie intégralement son texte, tel quel.
@@ -122,9 +90,6 @@ def score(keywords: list[str], text: str) -> tuple[int, list[str], list[str]]:
     return round(100 * len(found) / len(keywords)), found, missing
 
 
-NOTES_MARKER = "=== MOTS-CLÉS NON INTÉGRÉS ==="
-
-
 PROFILE_LABELS = {
     "motivations": "Ce qui me motive, ce que je recherche",
     "strengths": "Mes points forts, avec mes mots",
@@ -144,53 +109,29 @@ def _profile_lines(profile: dict | None, rule: str) -> list[str]:
     return lines
 
 
+# Le prompt vit dans un fichier texte pour pouvoir le relire et le retoucher sans toucher au code.
+CV_PROMPT_TEMPLATE = (Path(__file__).parent / "prompt_cv_ats.txt").read_text(encoding="utf-8")
+
+
 def build_prompt(offer: dict, cv_text: str, keywords: list[str], missing: list[str], profile: dict | None = None) -> str:
-    lines = [
-        "Tu es un expert en recrutement et en systèmes de suivi des candidatures (ATS).",
-        "Ta mission : réécrire le CV ci-dessous pour qu'il passe les filtres ATS de l'offre d'emploi, "
-        "en restant strictement fidèle au parcours réel du candidat.",
-        "",
-        "RÈGLES ABSOLUES",
-        "1. N'invente RIEN : aucune compétence, expérience, diplôme, certification, chiffre ou date "
-        "qui ne figure pas dans le CV d'origine.",
-        "2. Conserve TOUTES les expériences professionnelles, dans l'ordre chronologique inverse. "
-        "Elles restent la partie la plus importante du CV.",
-        "3. Reformule avec le vocabulaire exact de l'offre quand le CV décrit déjà la même chose "
-        "avec d'autres mots (ex. « suivi de chantier » → « pilotage de projet » si c'est bien le cas).",
-        "4. Intègre un mot-clé manquant uniquement si l'expérience réelle le justifie. Sinon, laisse-le de côté.",
-        "5. Écris en français.",
-        "",
-        "FORMAT COMPATIBLE ATS",
-        "- Texte brut uniquement : pas de tableau, pas de colonnes, pas d'emoji, pas de markdown (#, **).",
-        "- Titres de sections standards : « Profil », « Expérience professionnelle », « Formation », "
-        "« Compétences », « Langues », « Centres d'intérêt » (seulement ceux qui s'appliquent).",
-        "- Pour chaque expérience : intitulé du poste, entreprise, lieu, dates (MM/AAAA – MM/AAAA), "
-        "puis des puces « - » commençant par un verbe d'action.",
-        "- Un court « Profil » de 2-3 lignes en tête, orienté vers le poste visé.",
-        "- Reprends tels quels l'intitulé du poste et les compétences clés de l'offre quand c'est honnête.",
-        "",
-        "FORMAT DE TA RÉPONSE",
-        "Réponds uniquement avec le CV réécrit, sans introduction ni commentaire. "
-        f"Ensuite, sur une ligne seule, écris exactement : {NOTES_MARKER}",
-        "puis liste les mots-clés de l'offre que tu n'as pas pu intégrer honnêtement, "
-        "avec une demi-ligne d'explication pour chacun.",
-        "",
-        "=== OFFRE D'EMPLOI ===",
-        f"Entreprise : {offer.get('company') or 'non précisée'}",
-        f"Poste : {offer.get('title') or 'non précisé'}",
-    ]
+    extra = []
     if offer.get("link"):
-        lines.append(f"Lien : {offer['link']}")
-    lines += ["Description :", offer.get("description") or "(non fournie)", ""]
-    if keywords:
-        lines.append("Mots-clés importants de l'offre : " + ", ".join(keywords))
+        extra.append(f"Lien de l'annonce : {offer['link']}")
     if missing:
-        lines.append("Mots-clés absents du CV actuel (à intégrer seulement si c'est justifié) : " + ", ".join(missing))
-    lines += _profile_lines(profile,
+        extra.append("Mots-clés absents du CV actuel (à intégrer seulement si c'est justifié) : " + ", ".join(missing))
+    extra += _profile_lines(profile,
         "Utilise ce profil UNIQUEMENT pour le ton du « Profil » en tête de CV et le choix des mots. Ce n'est PAS "
         "une source de faits : n'en tire aucune compétence, expérience ou réalisation. Respecte la rubrique « À éviter ».")
-    lines += ["", "=== CV D'ORIGINE ===", cv_text]
-    return "\n".join(lines)
+    values = {
+        "ENTREPRISE": offer.get("company") or "non précisée",
+        "POSTE": offer.get("title") or "non précisé",
+        "DESCRIPTION_OFFRE": offer.get("description") or "(non fournie)",
+        "MOTS_CLES": ", ".join(keywords) or "(à repérer dans la description)",
+        "COMPLEMENTS": "\n".join(extra) + "\n" if extra else "",
+        "CV_ORIGINE": cv_text,
+    }
+    # Une seule passe : un {{…}} écrit dans le CV ou l'offre n'est jamais remplacé.
+    return re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: values[m.group(1)], CV_PROMPT_TEMPLATE).strip()
 
 
 def strip_fences(text: str) -> str:
@@ -238,12 +179,32 @@ def build_letter_prompt(offer: dict, cv_text: str, profile: dict | None = None) 
     return "\n".join(lines)
 
 
+_BLOCKS = ("cv_texte", "cv_pdf_html", "mots_cles_non_integres")
+_DELIMITERS = set(_BLOCKS) | {f"fin_{b}" for b in _BLOCKS}
+
+
+def _delimiter(line: str) -> str:
+    """« **===== CV_TEXTE =====** » → « cv_texte » : les IA décorent souvent les délimiteurs."""
+    return re.sub(r"[^a-z_]", "", re.sub(r"[\s-]+", "_", normalize(line))).strip("_")
+
+
+def _block(lines: list[str], keys: list[str], name: str) -> str:
+    if name not in keys:
+        return ""
+    start = keys.index(name) + 1
+    end = next((i for i in range(start, len(keys)) if keys[i] in _DELIMITERS), len(lines))
+    return strip_fences("\n".join(lines[start:end]))
+
+
 def parse_ai_response(text: str) -> tuple[str, str]:
-    """Sépare le CV réécrit des notes de l'IA. Tolère l'absence du marqueur et les blocs ``` autour."""
+    """Sépare le CV réécrit des notes de l'IA. La version HTML est ignorée : jamais affichée ni comptée."""
     text = strip_fences(text)
     lines = text.splitlines()
+    keys = [_delimiter(l) for l in lines]
+    if "cv_texte" in keys:
+        return _block(lines, keys, "cv_texte"), _block(lines, keys, "mots_cles_non_integres")
+    # Ancien format (une réponse à un prompt copié avant la mise à jour) : CV, marqueur, notes.
     for i, line in enumerate(lines):
-        # Les IA décorent souvent le marqueur (**…**, ## …, « : ») : on compare la ligne nettoyée.
         bare = re.sub(r"[*#=:_\s-]+", " ", normalize(line)).strip()
         if re.fullmatch(r"mots? ?cles? non integr\w*", bare):
             return "\n".join(lines[:i]).strip(), "\n".join(lines[i + 1:]).strip()

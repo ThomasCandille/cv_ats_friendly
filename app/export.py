@@ -9,7 +9,7 @@ from app.core import normalize
 _SECTIONS = {normalize(t) for t in (
     "Profil", "Profil professionnel", "Résumé", "Expérience professionnelle", "Expériences professionnelles",
     "Expérience", "Expériences", "Formation", "Formations", "Diplômes", "Compétences", "Compétences techniques",
-    "Langues", "Centres d'intérêt", "Certifications", "Projets", "Bénévolat",
+    "Langues", "Centres d'intérêt", "Certifications", "Projets", "Bénévolat", "Engagement associatif",
 )}
 FONT_DIR = Path(os.environ.get("FONT_DIR", "/usr/share/fonts/truetype/dejavu"))
 

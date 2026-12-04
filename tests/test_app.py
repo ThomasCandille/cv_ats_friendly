@@ -63,9 +63,36 @@ def test_parse_ai_response_tolerates_decorated_markers(marker):
     assert "Python" not in cv and "Python" in notes
 
 
-def test_prompt_contains_offer_cv_and_marker():
-    p = core.build_prompt({"company": "ACME", "title": "Dev"}, "MON CV", ["Python"], ["Python"])
-    assert "ACME" in p and "MON CV" in p and core.NOTES_MARKER in p and "N'invente RIEN" in p
+def test_prompt_contains_offer_cv_and_ats_format():
+    p = core.build_prompt({"company": "ACME", "title": "Dev"}, "MON CV {{POSTE}}", ["Python"], ["Python"])
+    assert "Entreprise : ACME" in p and "Poste : Dev" in p and p.endswith("MON CV {{POSTE}}")
+    assert "N'invente RIEN" in p and "===== CV_TEXTE =====" in p and "===== MOTS_CLES_NON_INTEGRES =====" in p
+    assert "{{" not in p.replace("MON CV {{POSTE}}", "")
+
+
+def test_parse_three_block_response_ignores_html():
+    reply = """Voici ton CV :
+**===== CV_TEXTE =====**
+```
+JEAN DUPONT
+PROFIL
+Analyste SQL
+```
+===== FIN_CV_TEXTE =====
+
+===== CV_PDF_HTML =====
+```html
+<!DOCTYPE html><html lang="fr"><body><p>Kubernetes</p></body></html>
+```
+===== FIN_CV_PDF_HTML =====
+
+## ===== MOTS_CLES_NON_INTEGRES =====
+- Kubernetes : absent du CV
+===== FIN_MOTS_CLES_NON_INTEGRES ====="""
+    cv, notes = core.parse_ai_response(reply)
+    assert cv == "JEAN DUPONT\nPROFIL\nAnalyste SQL"
+    assert notes == "- Kubernetes : absent du CV"
+    assert core.score(["Kubernetes", "SQL"], cv)[0] == 50  # le HTML n'est pas compté
 
 
 def test_extract_docx():
@@ -138,7 +165,6 @@ def test_pdf_upload(users, tmp_path):
     import subprocess
     if not shutil.which("soffice"):
         pytest.skip("LibreOffice absent : impossible de fabriquer un PDF de test")
-    # Plus de MIN_PDF_TEXT_CHARS caractères : un vrai PDF texte, qui ne doit pas déclencher l'OCR automatique.
     (tmp_path / "cv.txt").write_text("Analyste de données chez Acme depuis 2021\nRequêtes SQL et Python au quotidien\n"
                                      "Création de tableaux de bord pour la direction", encoding="utf-8")
     subprocess.run(["soffice", "--headless", "--convert-to", "pdf", "--outdir", str(tmp_path), str(tmp_path / "cv.txt")],
@@ -229,7 +255,7 @@ def test_letter_and_exports(users):
     alice.post(url + "/result", data={"ai_response": cv})
     alice.post(url + "/letter", data={"ai_response": "```\nObjet : candidature\nMadame, Monsieur,\n```"})
     page = alice.get(url).text
-    assert "Télécharger en Word" in page and "Objet : candidature" in page and "```" not in page
+    assert "Télécharger en Word" in page and 'readonly>Objet : candidature\nMadame, Monsieur,</textarea>' in page
 
     r = alice.get(url + "/export/cv.docx")
     assert r.headers["content-disposition"] == 'attachment; filename="cv-data-analyst-eco-cie.docx"'
@@ -282,7 +308,7 @@ def test_empty_profile_adds_nothing():
 
 
 
-# --- Lecture OCR des CV scannés ---------------------------------------------------
+# --- CV scannés ----------------------------------------------------------------
 
 def image_only_pdf() -> bytes:
     """PDF sans couche texte : une image de texte, comme un CV scanné."""
@@ -297,47 +323,15 @@ def image_only_pdf() -> bytes:
     return buf.getvalue()
 
 
-needs_tesseract = pytest.mark.skipif(not shutil.which("tesseract"), reason="Tesseract absent")
-
-
-@needs_tesseract
-def test_ocr_reads_image_only_pdf():
-    pdf = image_only_pdf()
-    assert core.extract_cv_text("cv.pdf", pdf) == ""  # le fichier de test n'a bien aucun texte
-    text = core.normalize(core.ocr_pdf(pdf))
-    assert "python" in text and "sql" in text and "analyste" in text
-
-
-@needs_tesseract
-def test_scanned_pdf_falls_back_to_ocr_automatically(users):
+def test_scanned_pdf_points_to_extract_prompt(users):
     alice = login("alice", users["alice"])
-    r = alice.post("/analyses", data={"keywords": "Python, SQL, Excel"}, files={"cv_file": ("cv.pdf", image_only_pdf())},
-                   follow_redirects=False)
-    assert r.status_code == 303 and r.headers["location"].endswith("?ocr=1")
-    page = alice.get(r.headers["location"]).text
-    assert "67 %" in page and "reconnaissance automatique" in page
-
-
-def test_ocr_button_requires_a_pdf(users):
-    alice = login("alice", users["alice"])
-    r = alice.post("/analyses", data={"keywords": "x", "cv_text": "mon CV", "ocr": "1"})
-    assert r.status_code == 400 and "ne fonctionne que sur un fichier PDF" in r.text
-
-
-def test_ocr_missing_shows_french_error(users, monkeypatch):
-    import pytesseract
-
-    def missing(*args, **kwargs):
-        raise pytesseract.TesseractNotFoundError()
-    monkeypatch.setattr(pytesseract, "image_to_string", missing)
-    alice = login("alice", users["alice"])
-    r = alice.post("/analyses", data={"keywords": "x", "ocr": "1"}, files={"cv_file": ("cv.pdf", image_only_pdf())})
-    assert r.status_code == 400 and "pas installée sur ce serveur" in r.text
+    r = alice.post("/analyses", data={"keywords": "Python"}, files={"cv_file": ("cv.pdf", image_only_pdf())})
+    assert r.status_code == 400 and "Ton CV est une image ou un scan ?" in r.text
 
 
 def test_extract_prompt_is_offered(users):
     page = login("alice", users["alice"]).get("/").text
-    assert "Recopie intégralement son texte" in page and "Analyser avec lecture OCR" in page
+    assert "Recopie intégralement son texte" in page and "OCR" not in page
 
 
 def test_ai_links_copy_prompt_and_open_ai(users):
