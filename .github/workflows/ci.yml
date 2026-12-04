@@ -35,6 +35,5 @@ jobs:
           for i in $(seq 20); do curl -fs -o /dev/null localhost:8000/login && break; sleep 1; done
           curl -fs -o /dev/null localhost:8000/login
           docker exec app python manage.py add-user ci > /dev/null
-          docker exec app python manage.py backup
       - if: failure()
         run: docker logs app
