@@ -5,7 +5,7 @@
 <textarea id="{{ name }}" name="{{ name }}" maxlength="{{ max_chars }}"{% if tall %} class="tall"{% endif %}>{{ profile[name] }}</textarea>
 {% endmacro %}
 {% block content %}
-<p><a href="/">← Retour</a></p>
+<a class="back" href="/">Mes analyses</a>
 <h1>Mon profil</h1>
 {% if saved %}<p role="status" class="saved">Profil enregistré ✓</p>{% endif %}
 <p>Ce que tu écris ici est ajouté à tous tes prompts, pour que ton CV et tes lettres te ressemblent.
