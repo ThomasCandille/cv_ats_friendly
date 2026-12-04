@@ -2,7 +2,8 @@
 {% block content %}
 <h1>Nouvelle analyse</h1>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
-<form method="post" action="/analyses" enctype="multipart/form-data">
+<form method="post" action="/analyses" enctype="multipart/form-data"
+      onsubmit="setTimeout(() => this.querySelectorAll('button[type=submit]').forEach(b => b.disabled = true));">
   <h2>L'offre d'emploi</h2>
   <div class="row">
     <div>
@@ -28,9 +29,20 @@
   <h2>Ton CV</h2>
   <label for="cv_file">Fichier <span class="hint">PDF, Word (.docx) ou texte (.txt), 5 Mo max</span></label>
   <input type="file" id="cv_file" name="cv_file" accept=".pdf,.docx,.txt,.md">
+  <details>
+    <summary>Ton CV est une image ou un scan ? Récupère son texte avec ton IA</summary>
+    <p class="hint">Envoie ton CV (PDF ou capture d'écran) à Claude, ChatGPT ou Le Chat avec ce prompt,
+      puis colle la réponse dans le champ « … ou colle le texte du CV » ci-dessous.</p>
+    <label for="extract_prompt" class="hint">Prompt</label>
+    <textarea id="extract_prompt" readonly>{{ extract_prompt }}</textarea>
+    <button type="button" data-copy="extract_prompt">Copier le prompt</button>
+  </details>
   <label for="cv_text">… ou colle le texte du CV</label>
   <textarea id="cv_text" name="cv_text">{{ form.cv_text or '' }}</textarea>
   <button type="submit">Analyser</button>
+  <button type="submit" name="ocr" value="1" class="secondary">Analyser avec lecture OCR</button>
+  <p class="hint">« Lecture OCR » : pour un PDF scanné ou en image, le serveur reconnaît le texte sur l'image
+    (quelques secondes). C'est automatique si le PDF ne contient presque pas de texte.</p>
 </form>
 
 <section>

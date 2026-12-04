@@ -67,7 +67,13 @@
   document.addEventListener("click", async (e) => {
     const id = e.target.dataset && e.target.dataset.copy;
     if (!id) return;
-    await navigator.clipboard.writeText(document.getElementById(id).value);
+    const field = document.getElementById(id);
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(field.value);
+    } else {  // pas de presse-papiers hors HTTPS : ancienne méthode
+      field.select();
+      document.execCommand("copy");
+    }
     const label = e.target.textContent;
     e.target.textContent = "Copié ✓";
     setTimeout(() => (e.target.textContent = label), 2000);

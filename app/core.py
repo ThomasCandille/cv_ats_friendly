@@ -25,6 +25,49 @@ def extract_cv_text(filename: str, data: bytes) -> str:
     raise ValueError("Format non supporté : utilise un PDF, un .docx ou un .txt.")
 
 
+MIN_PDF_TEXT_CHARS = 100  # en dessous, le PDF est sans doute une image : on tente l'OCR
+OCR_MAX_PAGES = 3  # shortcut: un CV fait 1 à 2 pages ; au-delà on ignore, pour ménager le processeur
+OCR_MAX_PIXELS = 3500  # plus grand côté de l'image rendue : évite qu'une page géante sature la mémoire
+
+
+class OCRError(Exception):
+    """Message affichable tel quel."""
+
+
+def ocr_pdf(data: bytes) -> str:
+    """Lit un PDF scanné par reconnaissance de texte (Tesseract), sur le serveur : rien ne sort de la machine."""
+    import pypdfium2 as pdfium
+    import pytesseract
+    try:
+        pdf = pdfium.PdfDocument(data)
+    except Exception:
+        raise OCRError("Impossible d'ouvrir ce PDF.")
+    try:
+        pages = []
+        for i in range(min(len(pdf), OCR_MAX_PAGES)):
+            page = pdf[i]
+            scale = min(300 / 72, OCR_MAX_PIXELS / max(page.get_size()))
+            image = page.render(scale=scale).to_pil()
+            pages.append(pytesseract.image_to_string(image, lang="fra+eng", timeout=60))
+        return "\n".join(pages).strip()
+    except pytesseract.TesseractNotFoundError:
+        raise OCRError("La lecture OCR n'est pas installée sur ce serveur. Colle le texte du CV à la place.")
+    except RuntimeError:
+        raise OCRError("La lecture OCR a pris trop de temps. Colle le texte du CV à la place.")
+    finally:
+        pdf.close()
+
+
+EXTRACT_PROMPT = """Voici mon CV en pièce jointe. Recopie intégralement son texte, tel quel.
+
+Règles :
+- Ne reformule rien, ne corrige rien, ne résume rien, n'ajoute rien.
+- Respecte l'ordre de lecture : si le CV est en colonnes, recopie d'abord une colonne entière, puis l'autre.
+- Garde les titres de sections, les dates, les noms d'entreprises et les intitulés de postes exactement comme ils sont écrits.
+- Écris chaque puce sur sa propre ligne, en commençant par « - ».
+- Réponds uniquement avec le texte brut du CV, sans introduction, sans commentaire et sans mise en forme markdown."""
+
+
 def normalize(text: str) -> str:
     """Minuscules, sans accents : « Gestion de Projet » == « gestion de projet »."""
     decomposed = unicodedata.normalize("NFKD", text)

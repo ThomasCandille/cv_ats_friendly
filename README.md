@@ -6,6 +6,8 @@ Petite plateforme privée pour adapter un CV à une offre d'emploi afin de passe
 
 1. La personne se connecte avec l'identifiant et le mot de passe qu'on lui a donnés.
 2. Elle remplit l'offre (entreprise, poste, description, mots-clés, lien) et ajoute son CV (PDF, .docx, .txt ou texte collé).
+   - **CV scanné ou en image** : le bouton « Analyser avec lecture OCR » reconnaît le texte sur l'image, avec Tesseract, directement sur le serveur : le CV n'est envoyé nulle part. C'est automatique quand un PDF ne contient presque pas de texte. Seules les 3 premières pages sont lues.
+   - Autre solution : un prompt prêt à copier (« Ton CV est une image ou un scan ? ») permet de faire recopier le texte par sa propre IA, puis de le coller.
 3. L'app calcule un **score** : la part des mots-clés de l'offre présents dans le CV (sans tenir compte des accents ni des majuscules). Sans mots-clés saisis, elle les devine dans la description, ce qui est moins fiable.
 4. Elle génère un **prompt** à coller dans sa propre IA (Claude, ChatGPT, Le Chat…). Le prompt interdit d'inventer et impose de garder toutes les expériences ainsi qu'un format texte compatible ATS.
 5. La personne recolle la réponse : l'app affiche le score avant → après, le CV réécrit et les mots-clés que l'IA n'a pas pu intégrer honnêtement.
