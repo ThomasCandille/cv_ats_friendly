@@ -10,26 +10,44 @@
   /* Palette corail : contrastes vérifiés AA (texte blanc sur --accent 4.9:1, --accent sur --bg 4.6:1) */
   :root { color-scheme: light dark; --bg: #fff7f3; --text: #2b1a16; --accent: #c8432a; --on-accent: #fff;
           --coral: #ff7f61; --soft: #ffe4da; --muted: #7a5a52; --ok: #15803d; --ko: #b91c1c; --border: #f1c5b8; }
+  :root { --ok-bg: #dcfce7; --ko-bg: #fee2e2; }
   @media (prefers-color-scheme: dark) {
     :root { --bg: #1f1513; --text: #f7e9e4; --accent: #ff9a82; --on-accent: #1f1513;
-            --soft: #3a2420; --muted: #c9a79e; --ok: #4ade80; --ko: #f87171; --border: #5b3a33; }
+            --soft: #3a2420; --muted: #c9a79e; --ok: #4ade80; --ko: #f87171; --border: #5b3a33;
+            --ok-bg: #14532d; --ko-bg: #5b1d1d; }
   }
   * { box-sizing: border-box; }
   body { font: 16px/1.5 system-ui, sans-serif; max-width: 52rem; margin: 0 auto; padding: 1rem; background: var(--bg); color: var(--text); }
   a { color: var(--accent); }
   h1, h2 { color: var(--accent); }
-  header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px dashed var(--coral); margin-bottom: 1.5rem; padding-bottom: .5rem; }
-  header a { display: flex; align-items: center; gap: .6rem; text-decoration: none; color: inherit; font-weight: 800; font-size: 1.3rem; }
+  header { display: flex; flex-wrap: wrap; gap: .75rem 1.5rem; justify-content: space-between; align-items: center;
+           border-bottom: 3px dashed var(--coral); margin-bottom: 1.5rem; padding-bottom: .75rem; }
+  header nav { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem 1.25rem; }
+  header nav .button, header nav button { margin: 0; }
+  .user { display: inline-flex; align-items: center; gap: .5rem; font-weight: 700; color: var(--text); }
+  .avatar { display: inline-grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%;
+            background: var(--accent); color: var(--on-accent); font-weight: 800; }
+  button.ghost { background: transparent; border-color: transparent; color: var(--muted); padding-inline: .5rem; }
+  button.ghost:hover { color: var(--accent); text-decoration: underline; }
+  a.button[aria-current=page] { background: var(--accent); color: var(--on-accent); }
+  a.back { display: inline-flex; align-items: center; gap: .4rem; margin: 0 0 .5rem; padding: .35rem .9rem .35rem .7rem;
+           border-radius: 2rem; border: 1px solid var(--border); background: var(--soft); color: var(--text);
+           font-weight: 600; font-size: .95rem; text-decoration: none; }
+  a.back::before { content: "←"; color: var(--accent); transition: transform .15s; }
+  a.back:hover { border-color: var(--accent); }
+  a.back:hover::before { transform: translateX(-3px); }
+  a:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
+  header a.brand { display: flex; align-items: center; gap: .6rem; text-decoration: none; color: inherit; font-weight: 800; font-size: 1.3rem; }
   header img { width: 2.75rem; height: auto; }
   .hero { display: block; width: 7rem; margin: 1rem auto; }
   input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--coral); outline-offset: 2px; }
   section { background: var(--soft); border-radius: 1rem; padding: .25rem 1.25rem 1.25rem; }
-  label { display: block; font-weight: 600; margin-top: 1rem; }
+  label { display: block; font-weight: 600; margin: 1.4rem 0 .45rem; }
   .hint { font-weight: 400; color: var(--muted); font-size: .9rem; }
   input[type=text], input[type=url], input[type=password], textarea { width: 100%; padding: .5rem; font: inherit; border: 1px solid var(--border); border-radius: .5rem; background: var(--bg); color: var(--text); }
   textarea { min-height: 8rem; font-family: ui-monospace, monospace; font-size: .9rem; }
   textarea.tall { min-height: 22rem; }
-  button { font: inherit; font-weight: 600; padding: .5rem 1.1rem; border-radius: 2rem; border: 2px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; margin-top: .75rem; }
+  button { font: inherit; font-weight: 600; padding: .5rem 1.1rem; border-radius: 2rem; border: 2px solid var(--accent); background: var(--accent); color: var(--on-accent); cursor: pointer; margin-top: 1.25rem; }
   button.secondary { background: transparent; color: var(--accent); }
   a.button { display: inline-block; font-weight: 600; padding: .5rem 1.1rem; border-radius: 2rem; border: 2px solid var(--accent);
              background: var(--accent); color: var(--on-accent); text-decoration: none; margin: .75rem .5rem 0 0; }
@@ -56,30 +74,33 @@
   details[open] > summary { border-bottom: 1px solid var(--border); border-radius: .75rem .75rem 0 0; }
   @media (prefers-reduced-motion: reduce) { details > summary::before { transition: none; } }
   button:disabled { opacity: .6; cursor: wait; }
-  header a.nav { display: inline; font-size: 1rem; font-weight: 600; color: var(--accent); margin-right: .75rem; }
+  .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .saved { color: var(--ok); font-weight: 600; }
   button.danger { background: transparent; color: var(--ko); border-color: var(--ko); }
   .error { color: var(--ko); border: 1px solid var(--ko); padding: .5rem 1rem; border-radius: .375rem; }
   .score { font-size: 2rem; font-weight: 700; }
-  .tags { display: flex; flex-wrap: wrap; gap: .4rem; padding: 0; list-style: none; }
-  .tags li { padding: .1rem .6rem; border-radius: 1rem; border: 1px solid; font-size: .9rem; }
-  .found { color: var(--ok); } .missing { color: var(--ko); }
+  .tags { display: flex; flex-wrap: wrap; gap: .6rem; padding: 0; margin: 1rem 0; list-style: none; }
+  .tags li { padding: .4rem 1rem; border-radius: 2rem; border: 1.5px solid; font-size: 1rem; font-weight: 600; }
+  .found { color: var(--ok); background: var(--ok-bg); } .missing { color: var(--ko); background: var(--ko-bg); }
   section { margin: 1.5rem 0; }
   table { width: 100%; border-collapse: collapse; } td, th { text-align: left; padding: .4rem; border-bottom: 1px solid var(--border); }
   form.inline { display: inline; }
+  td button { margin: 0; }
   .row { display: flex; gap: 1rem; } .row > * { flex: 1; }
   @media (max-width: 40rem) { .row { flex-direction: column; gap: 0; } }
 </style>
 </head>
 <body>
 <header>
-  <a href="/"><img src="/static/crevette.svg" alt="" width="48" height="51">CV ATS</a>
+  <a class="brand" href="/"><img src="/static/crevette.svg" alt="" width="48" height="51">CV ATS</a>
   {% if request.session.get("user_id") %}
-  <form class="inline" method="post" action="/logout">
-    <a class="nav" href="/profil">Mon profil</a>
-    <span class="hint">{{ request.session.get("name") }}</span>
-    <button class="secondary" type="submit">Se déconnecter</button>
-  </form>
+  {% set name = request.session.get("name") or "" %}
+  <nav aria-label="Compte">
+    <span class="user"><span class="avatar" aria-hidden="true">{{ name[:1]|upper }}</span>
+      <span><span class="visually-hidden">Connecté en tant que </span>{{ name }}</span></span>
+    <a class="button secondary" href="/profil"{% if request.url.path == "/profil" %} aria-current="page"{% endif %}>Mon profil</a>
+    <form class="inline" method="post" action="/logout"><button class="ghost" type="submit">Se déconnecter</button></form>
+  </nav>
   {% endif %}
 </header>
 <main>{% block content %}{% endblock %}</main>

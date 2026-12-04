@@ -14,7 +14,7 @@
 </p>
 {% endmacro %}
 {% block content %}
-<p><a href="/">← Retour</a></p>
+<a class="back" href="/">Mes analyses</a>
 <h1>{{ a.title or "Poste sans titre" }}{% if a.company %} — {{ a.company }}{% endif %}</h1>
 {% if a.link.startswith(("http://", "https://")) %}<p><a href="{{ a.link }}" rel="noopener noreferrer" target="_blank">Voir l'annonce</a></p>{% endif %}
 
