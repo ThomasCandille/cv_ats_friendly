@@ -338,3 +338,14 @@ def test_ocr_missing_shows_french_error(users, monkeypatch):
 def test_extract_prompt_is_offered(users):
     page = login("alice", users["alice"]).get("/").text
     assert "Recopie intégralement son texte" in page and "Analyser avec lecture OCR" in page
+
+
+def test_ai_links_copy_prompt_and_open_ai(users):
+    alice = login("alice", users["alice"])
+    url = make_analysis(alice)
+    page = alice.get(url).text
+    for target in ("prompt", "letter_prompt"):
+        assert f'href="https://claude.ai/new" target="_blank" rel="noopener noreferrer"\n     data-copy="{target}"' in page
+    assert page.count("https://chatgpt.com/") == 2 and "chat.mistral.ai" in page and "gemini.google.com" in page
+    assert 'data-copy="extract_prompt">Claude' in alice.get("/").text
+    assert "?q=" not in page  # le CV ne passe jamais dans une adresse

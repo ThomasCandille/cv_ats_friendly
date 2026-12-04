@@ -1,0 +1,12 @@
+{# Liens qui copient le prompt puis ouvrent l'IA choisie dans un nouvel onglet.
+   Le prompt n'est jamais mis dans l'adresse : il contient le CV, qui finirait dans l'historique et les logs. #}
+{% macro ai_links(target_id) %}
+<p class="ai-links">
+  <span class="hint">Copier le prompt et ouvrir :</span>
+  {% for name, url in AI_LINKS %}
+  <a class="button secondary small" href="{{ url }}" target="_blank" rel="noopener noreferrer"
+     data-copy="{{ target_id }}">{{ name }} ↗</a>
+  {% endfor %}
+  <br><span class="hint">Dans l'onglet qui s'ouvre, colle le prompt (Ctrl+V, ou Cmd+V sur Mac) puis envoie.</span>
+</p>
+{% endmacro %}

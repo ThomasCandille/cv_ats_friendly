@@ -12,6 +12,12 @@ from app import core, db, export
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+templates.env.globals["AI_LINKS"] = [
+    ("Claude", "https://claude.ai/new"),
+    ("ChatGPT", "https://chatgpt.com/"),
+    ("Le Chat", "https://chat.mistral.ai/chat"),
+    ("Gemini", "https://gemini.google.com/app"),
+]
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
 MAX_BODY_BYTES = core.MAX_UPLOAD_BYTES + 1024 * 1024  # le fichier + les champs texte du formulaire
