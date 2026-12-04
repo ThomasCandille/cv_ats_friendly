@@ -19,7 +19,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements*.txt
       # Police de l'export PDF, LibreOffice pour fabriquer le PDF du test d'envoi
-      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-dejavu-core libreoffice-writer
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-liberation libreoffice-writer
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -v -rs
 
@@ -36,6 +36,6 @@ jobs:
           curl -fs -o /dev/null localhost:8000/login
           docker exec app python manage.py add-user ci > /dev/null
           docker exec app python manage.py backup
-          docker exec app test -f /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+          docker exec app test -f /usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf
       - if: failure()
         run: docker logs app

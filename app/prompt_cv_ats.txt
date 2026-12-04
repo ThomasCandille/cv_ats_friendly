@@ -43,17 +43,16 @@ PROFIL
 - 2 à 3 lignes orientées vers le poste visé : situation actuelle, 2-3 compétences clés de l'offre réellement possédées, ce que le candidat recherche.
 
 EXPÉRIENCE PROFESSIONNELLE
-Pour chaque poste, sur des lignes séparées :
-- Intitulé du poste
-- Entreprise – Ville
-- MM/AAAA – MM/AAAA (ou « MM/AAAA – aujourd'hui »)
-- 3 à 5 puces commençant chacune par un verbe d'action (Développer, Piloter, Concevoir, Gérer, Accompagner…), décrivant la tâche, l'outil ou la compétence, et le résultat chiffré uniquement s'il existe dans le CV d'origine.
+Pour chaque poste, exactement sur ce modèle :
+- ligne 1 : Intitulé du poste | MM/AAAA – MM/AAAA (ou « MM/AAAA – aujourd'hui »)
+- ligne 2 : Entreprise – Ville
+- puis 3 à 5 puces commençant chacune par un verbe d'action (Développer, Piloter, Concevoir, Gérer, Accompagner…), décrivant la tâche, l'outil ou la compétence, et le résultat chiffré uniquement s'il existe dans le CV d'origine.
 Si une information (ville, intitulé) est absente du CV d'origine, ne l'invente pas : omets-la.
 
 FORMATION
-- Intitulé exact du diplôme (avec le niveau : Bac+3, Bachelor, Master… si connu)
-- École – Ville
-- AAAA – AAAA
+Pour chaque diplôme, sur le même modèle :
+- ligne 1 : Intitulé exact du diplôme (avec le niveau : Bac+3, Bachelor, Master… si connu) | AAAA – AAAA
+- ligne 2 : École – Ville
 - Éventuellement : « Cours principaux : … » si le CV d'origine les mentionne.
 
 COMPÉTENCES
@@ -62,6 +61,7 @@ COMPÉTENCES
 
 Sections optionnelles, seulement si le CV d'origine contient l'information :
 PROJETS, ENGAGEMENT ASSOCIATIF, CERTIFICATIONS, LANGUES (avec niveau CECRL ou score : « Anglais : B2 »), CENTRES D'INTÉRÊT.
+Dans ENGAGEMENT ASSOCIATIF et PROJETS, chaque rôle ou projet suit le même modèle que les expériences (ligne 1 : intitulé | dates, ligne 2 : structure, puis les puces).
 
 Utilise UNIQUEMENT ces titres de sections standards, écrits tels quels. Jamais de titres créatifs (« Mon parcours », « Ce que je sais faire »).
 
@@ -72,7 +72,7 @@ Utilise UNIQUEMENT ces titres de sections standards, écrits tels quels. Jamais 
 - Aucun tableau, aucune colonne, aucune zone de texte, aucune image, aucune photo, aucune icône, aucun graphique, aucun emoji.
 - Rien d'important dans un en-tête ou un pied de page de document.
 - Dates toujours au même format MM/AAAA, séparées par « – ».
-- Puces simples uniquement : « - » dans la version texte, puces standard (disque) dans la version PDF.
+- Puces simples uniquement : « • » dans la version texte, puces standard (disque) dans la version PDF.
 - Longueur : 1 page pour un profil étudiant ou junior (moins de 5 ans d'expérience), 2 pages maximum sinon.
 - Phrases courtes, pas de pronom « je » dans les puces, pas de jargon inutile.
 
@@ -86,7 +86,11 @@ Le CV complet en texte brut :
 - aucune syntaxe markdown (pas de #, **, _, ni de ```),
 - titres de sections en MAJUSCULES, chacun sur sa propre ligne,
 - une ligne vide entre chaque section et entre chaque expérience,
-- puces commençant par « - ».
+- puces commençant par « • » (jamais par « - » ni « * », qui disparaissent au copier-coller),
+- intitulé et dates d'un poste ou d'un diplôme sur la même ligne, séparés par « | », par exemple :
+  Développeur web | 09/2022 – aujourd'hui
+  ACME – Lyon
+  • Développer des composants React pour le site client
 ===== FIN_CV_TEXTE =====
 
 ===== CV_PDF_HTML =====
