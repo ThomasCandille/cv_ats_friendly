@@ -6,15 +6,6 @@
   {% for k in missing %}<li class="missing">✗ {{ k }}</li>{% endfor %}
 </ul>
 {% endmacro %}
-{% macro generate_button(kind, label) %}
-{% if ai_enabled %}
-<form method="post" action="/analyses/{{ a.id }}/generate/{{ kind }}"
-      onsubmit="const b = this.querySelector('button'); b.disabled = true; b.textContent = 'Génération en cours… (jusqu\'à 2 minutes)';">
-  <button type="submit">{{ label }}</button>
-</form>
-<p class="hint">… ou fais-le toi-même avec le prompt ci-dessous.</p>
-{% endif %}
-{% endmacro %}
 {% macro downloads(kind) %}
 <p class="downloads">
   <a class="button" href="/analyses/{{ a.id }}/export/{{ kind }}.docx">Télécharger en Word (.docx)</a>
@@ -25,7 +16,6 @@
 <p><a href="/">← Retour</a></p>
 <h1>{{ a.title or "Poste sans titre" }}{% if a.company %} — {{ a.company }}{% endif %}</h1>
 {% if a.link.startswith(("http://", "https://")) %}<p><a href="{{ a.link }}" rel="noopener noreferrer" target="_blank">Voir l'annonce</a></p>{% endif %}
-{% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 
 <section>
   <h2>1. Score de ton CV actuel</h2>
@@ -50,7 +40,6 @@
 
 <section>
   <h2>2. Réécrire le CV</h2>
-  {{ generate_button("cv", "Réécrire automatiquement avec Claude") }}
   <p>Colle ce prompt dans Claude, ChatGPT ou Le Chat, puis copie toute la réponse.</p>
   <label for="prompt" class="hint">Prompt</label>
   <textarea class="tall" id="prompt" readonly>{{ prompt }}</textarea>
@@ -91,7 +80,6 @@
   <h2>5. Lettre de motivation</h2>
   {% if not has_profile %}<p class="hint">💡 Remplis <a href="/profil">ton profil</a> pour que la lettre te ressemble davantage.</p>{% endif %}
   <p class="hint">Basée sur {{ "ton CV réécrit" if a.rewritten_cv else "ton CV d'origine (réécris-le d'abord pour une lettre plus ciblée)" }}.</p>
-  {{ generate_button("lettre", "Rédiger la lettre avec Claude") }}
   <label for="letter_prompt" class="hint">Prompt pour la lettre</label>
   <textarea class="tall" id="letter_prompt" readonly>{{ letter_prompt }}</textarea>
   <button type="button" data-copy="letter_prompt">Copier le prompt</button>

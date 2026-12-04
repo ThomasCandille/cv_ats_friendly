@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 
-from app import ai, core, db, export
+from app import core, db, export
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
@@ -158,7 +158,7 @@ async def create_analysis(
 
 
 def prompts(a, profile: dict) -> tuple[list[str], bool, str, str]:
-    """Mots-clés retenus, s'ils ont été devinés, prompt CV et prompt lettre : une seule source pour l'affichage et l'API."""
+    """Mots-clés retenus, s'ils ont été devinés, prompt CV et prompt lettre."""
     keywords = core.parse_keywords(a["keywords"])
     auto_keywords = not keywords
     if auto_keywords:
@@ -169,15 +169,15 @@ def prompts(a, profile: dict) -> tuple[list[str], bool, str, str]:
     return keywords, auto_keywords, cv_prompt, letter_prompt
 
 
-def render_analysis(request: Request, a, profile: dict, error: str | None = None, status_code: int = 200):
+def render_analysis(request: Request, a, profile: dict):
     keywords, auto_keywords, cv_prompt, letter_prompt = prompts(a, profile)
     return templates.TemplateResponse(request, "analysis.html", {
         "a": a, "keywords": keywords, "auto_keywords": auto_keywords,
         "before": core.score(keywords, a["cv_text"]),
         "after": core.score(keywords, a["rewritten_cv"]) if a["rewritten_cv"] else None,
-        "prompt": cv_prompt, "letter_prompt": letter_prompt, "ai_enabled": ai.enabled(), "error": error,
+        "prompt": cv_prompt, "letter_prompt": letter_prompt,
         "has_profile": any(profile.values()),
-    }, status_code=status_code)
+    })
 
 
 @app.get("/analyses/{analysis_id}")
@@ -221,25 +221,6 @@ def save_letter_route(analysis_id: int, ai_response: str = Form(...), user_id: i
                       conn=Depends(get_conn)):
     get_analysis(conn, analysis_id, user_id)
     save_letter(conn, analysis_id, user_id, ai_response)
-    return redirect(f"/analyses/{analysis_id}#lettre")
-
-
-@app.post("/analyses/{analysis_id}/generate/{kind}")
-def generate(request: Request, analysis_id: int, kind: str, user_id: int = Depends(current_user),
-             conn=Depends(get_conn)):
-    a = get_analysis(conn, analysis_id, user_id)
-    if kind not in ("cv", "lettre") or not ai.enabled():
-        raise HTTPException(status_code=404)
-    profile = db.get_profile(conn, user_id)
-    _, _, cv_prompt, letter_prompt = prompts(a, profile)
-    try:
-        text = ai.generate(cv_prompt if kind == "cv" else letter_prompt)
-    except ai.AIError as e:
-        return render_analysis(request, a, profile, error=str(e), status_code=502)
-    if kind == "cv":
-        save_cv_result(conn, analysis_id, user_id, text)
-        return redirect(f"/analyses/{analysis_id}#resultat")
-    save_letter(conn, analysis_id, user_id, text)
     return redirect(f"/analyses/{analysis_id}#lettre")
 
 

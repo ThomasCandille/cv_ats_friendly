@@ -244,29 +244,6 @@ def test_letter_and_exports(users):
     assert bob.post(url + "/letter", data={"ai_response": "x"}).status_code == 404
 
 
-def test_claude_api_generation(users, monkeypatch):
-    from app import ai
-    alice = login("alice", users["alice"])
-    url = make_analysis(alice)
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    assert "avec Claude" not in alice.get(url).text
-    assert alice.post(url + "/generate/cv").status_code == 404
-
-    monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
-    prompts = []
-    monkeypatch.setattr(ai, "generate", lambda p: prompts.append(p) or "PROFIL\nPython SQL\n=== MOTS-CLÉS NON INTÉGRÉS ===\nrien")
-    assert "Réécrire automatiquement avec Claude" in alice.get(url).text
-    alice.post(url + "/generate/cv")
-    assert "N'invente RIEN" in prompts[0]
-    assert "50 % → 100 %" in alice.get(url).text
-
-    def fail(_):
-        raise ai.AIError("Clé API Claude invalide")
-    monkeypatch.setattr(ai, "generate", fail)
-    r = alice.post(url + "/generate/lettre")
-    assert r.status_code == 502 and "Clé API Claude invalide" in r.text
-
-
 # --- Profil personnel ----------------------------------------------------------
 
 def test_profile_is_saved_isolated_and_injected_in_prompts(users):

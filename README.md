@@ -14,7 +14,7 @@ Petite plateforme privée pour adapter un CV à une offre d'emploi afin de passe
 8. La page **Mon profil** garde, pour chaque personne, ses motivations, ses points forts dits avec ses mots, son ton, un exemple de texte qu'elle a écrit et ce qu'elle veut éviter. Tout cela est ajouté aux prompts pour que le CV et la lettre lui ressemblent. Le profil change le ton, jamais les faits : les expériences viennent toujours uniquement du CV. Un champ « Pourquoi cette entreprise ? » par offre personnalise l'accroche de la lettre.
 9. L'historique (offre, CV d'origine, CV réécrit, lettre) est visible par cette personne seulement et peut être supprimé entrée par entrée ou en totalité.
 
-Par défaut, aucune IA n'est appelée côté serveur, donc il n'y a aucun coût. Avec une clé API Claude (voir plus bas), des boutons « avec Claude » font la même chose automatiquement. Le copier-coller reste disponible.
+Aucune IA n'est appelée côté serveur, donc il n'y a aucun coût.
 
 ## Développement
 
@@ -44,18 +44,6 @@ Sur GitHub, la CI (`.github/workflows/ci.yml`) lance automatiquement les tests e
 2. Ces copies sont sur le même disque que la base : elles protègent d'une erreur ou d'une corruption, pas d'une panne du serveur. Pour cela, récupère de temps en temps un fichier de `/data/backups/` sur une autre machine (par exemple avec `docker cp` puis `scp`).
 
 Pour restaurer : arrêter l'app, remplacer `/data/app.db` par la copie choisie, redémarrer.
-
-## Génération automatique avec Claude (facultatif)
-
-Sans clé, l'app fonctionne en copier-coller. Avec une clé, deux boutons apparaissent : « Réécrire automatiquement avec Claude » et « Rédiger la lettre avec Claude ».
-
-1. Créer une clé API sur [console.anthropic.com](https://console.anthropic.com). Les crédits sont **prépayés** : sans recharge automatique, la dépense ne peut pas dépasser le montant chargé.
-2. Ajouter dans Coolify la variable `ANTHROPIC_API_KEY`, puis redéployer.
-3. Facultatif : `ANTHROPIC_MODEL` pour changer de modèle. Le modèle par défaut est `claude-opus-5-5` (environ 0,05 à 0,10 $ par CV ou par lettre). `claude-sonnet-5-5` coûte à peu près moitié moins.
-
-Si le modèle refuse une demande par erreur, l'API relance automatiquement sur un modèle de secours (« fallback »).
-
-⚠️ Avec la clé, le texte du CV et de l'offre est envoyé à l'API d'Anthropic. Préviens tes amis.
 
 ## Gérer les accès
 

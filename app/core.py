@@ -102,7 +102,6 @@ def _profile_lines(profile: dict | None, rule: str) -> list[str]:
 
 
 def build_prompt(offer: dict, cv_text: str, keywords: list[str], missing: list[str], profile: dict | None = None) -> str:
-    """Point d'entrée unique de la réécriture : l'appel API Claude remplacera le copier-coller ici."""
     lines = [
         "Tu es un expert en recrutement et en systèmes de suivi des candidatures (ATS).",
         "Ta mission : réécrire le CV ci-dessous pour qu'il passe les filtres ATS de l'offre d'emploi, "
