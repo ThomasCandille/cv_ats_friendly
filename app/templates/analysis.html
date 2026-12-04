@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import ai_links %}
 {% block title %}{{ a.title or "Analyse" }} · CV ATS{% endblock %}
 {% macro tags(found, missing) %}
 <ul class="tags">
@@ -46,6 +47,7 @@
   <label for="prompt" class="hint">Prompt</label>
   <textarea class="tall" id="prompt" readonly>{{ prompt }}</textarea>
   <button type="button" data-copy="prompt">Copier le prompt</button>
+  {{ ai_links("prompt") }}
 </section>
 
 <section>
@@ -85,6 +87,7 @@
   <label for="letter_prompt" class="hint">Prompt pour la lettre</label>
   <textarea class="tall" id="letter_prompt" readonly>{{ letter_prompt }}</textarea>
   <button type="button" data-copy="letter_prompt">Copier le prompt</button>
+  {{ ai_links("letter_prompt") }}
   <form method="post" action="/analyses/{{ a.id }}/letter">
     <label for="letter_response">Colle la lettre rédigée par l'IA</label>
     <textarea class="tall" id="letter_response" name="ai_response" required></textarea>

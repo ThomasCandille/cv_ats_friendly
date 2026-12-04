@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import ai_links %}
 {% block content %}
 <h1>Nouvelle analyse</h1>
 {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
@@ -36,6 +37,7 @@
     <label for="extract_prompt" class="hint">Prompt</label>
     <textarea id="extract_prompt" readonly>{{ extract_prompt }}</textarea>
     <button type="button" data-copy="extract_prompt">Copier le prompt</button>
+  {{ ai_links("extract_prompt") }}
   </details>
   <label for="cv_text">… ou colle le texte du CV</label>
   <textarea id="cv_text" name="cv_text">{{ form.cv_text or '' }}</textarea>
