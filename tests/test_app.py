@@ -315,7 +315,7 @@ def image_only_pdf() -> bytes:
     from PIL import Image, ImageDraw, ImageFont
     image = Image.new("RGB", (1700, 900), "white")
     draw = ImageDraw.Draw(image)
-    font = ImageFont.truetype(str(export.FONT_DIR / "DejaVuSans.ttf"), 64)
+    font = ImageFont.truetype(str(export.FONT_DIR / "LiberationSans-Regular.ttf"), 64)
     for i, line in enumerate(["Analyste de donnees", "Python et SQL au quotidien", "Tableaux de bord"]):
         draw.text((80, 120 + i * 200), line, fill="black", font=font)
     buf = io.BytesIO()
@@ -343,3 +343,29 @@ def test_ai_links_copy_prompt_and_open_ai(users):
     assert page.count("https://chatgpt.com/") == 2 and "chat.mistral.ai" in page and "gemini.google.com" in page
     assert 'data-copy="extract_prompt">Claude' in alice.get("/").text
     assert "?q=" not in page  # le CV ne passe jamais dans une adresse
+
+
+# --- Mise en page des exports -----------------------------------------------------
+
+def test_cv_layout_recognises_template_structure():
+    text = ("Camille MARTIN\nChargée de projet\nLyon | camille@example.com\n\nEXPÉRIENCE PROFESSIONNELLE\n"
+            "Développeuse web | 04/2024 – aujourd'hui\nACME – Lyon\n• Développer des composants React\n"
+            "- Automatiser des tâches\nBDE IIMPACT\n\nCOMPÉTENCES\nOutils : Prisma, Git")
+    assert export.layout(text) == [
+        ("name", "Camille MARTIN"), ("subtitle", "Chargée de projet"), ("contact", "Lyon | camille@example.com"),
+        ("blank",), ("heading", "EXPÉRIENCE PROFESSIONNELLE"),
+        ("entry", "Développeuse web", "04/2024 – aujourd'hui"), ("sub", "ACME – Lyon"),
+        ("bullet", "Développer des composants React"), ("bullet", "Automatiser des tâches"),
+        ("text", "BDE IIMPACT"),  # en majuscules mais pas un titre de section standard
+        ("blank",), ("heading", "COMPÉTENCES"), ("field", "Outils", "Prisma, Git"),
+    ]
+
+
+def test_cv_pdf_keeps_reading_order_and_letter_stays_plain():
+    cv = "Camille MARTIN\n\nEXPÉRIENCE PROFESSIONNELLE\nDéveloppeuse web | 04/2024 – 07/2024\nACME – Lyon\n• React"
+    lines = core.extract_cv_text("x.pdf", export.to_pdf(cv)).splitlines()
+    assert lines == ["Camille MARTIN", "EXPÉRIENCE PROFESSIONNELLE", "Développeuse web 04/2024 – 07/2024",
+                     "ACME – Lyon", "• React"]
+    assert "Développeuse web" in core.extract_cv_text("x.docx", export.to_docx(cv))
+    letter = core.extract_cv_text("x.pdf", export.to_pdf("Objet : candidature\nMadame,", cv=False))
+    assert letter.splitlines() == ["Objet : candidature", "Madame,"]

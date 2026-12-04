@@ -242,7 +242,7 @@ def export_file(analysis_id: int, kind: str, fmt: str, user_id: int = Depends(cu
     text = {"cv": a["rewritten_cv"], "lettre": a["cover_letter"]}.get(kind)
     if not text or fmt not in ("docx", "pdf"):
         raise HTTPException(status_code=404)
-    data = export.to_docx(text) if fmt == "docx" else export.to_pdf(text)
+    data = (export.to_docx if fmt == "docx" else export.to_pdf)(text, cv=kind == "cv")
     media = ("application/vnd.openxmlformats-officedocument.wordprocessingml.document" if fmt == "docx"
              else "application/pdf")
     return Response(data, media_type=media,
